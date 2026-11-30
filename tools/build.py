@@ -104,7 +104,7 @@ LINES = ["PA6", "PA5", "PA4", "PA3", "PA2", "PA1"]
 # vertex in PATH). Rows with a sag have two straight halves; the code picks the
 # half whose x range holds the LED.
 ROWS = [  # (first vertex, last vertex, x list, preferred side: +1 above, -1 below)
-    (3, 5, [-30.0, -24.5, -19.0, -13.5, -8.0, 3.0, 8.5, 14.0, 19.5, 24.5]),
+    (3, 5, [-30.5, -25.5, -20.5, -15.5, -10.5, -5.5, 3.0, 8.0, 13.0, 18.0]),
     (7, 9, [21.0, 15.0, 9.0, 3.0, -4.0, -10.0, -16.0]),
     (11, 13, [-11.5, -7.7, -4.0, 3.85, 7.05]),
     (15, 16, [1.5, -3.0]),
@@ -367,6 +367,29 @@ def text_poly(board, text, size, font="Caveat", bold=False):
     g = unary_union(polys)
     cx, cy = g.centroid.x, (g.bounds[1] + g.bounds[3]) / 2
     return affinity.translate(g, -(g.bounds[0] + g.bounds[2]) / 2, -cy)
+
+
+QR_URL = "https://petrepa.com/jul"   # instructions page, in petrepa.github.io
+QR_MOD = 0.42                        # module size, mm
+QR_QUIET = 2                          # quiet zone, modules (silk)
+
+
+def qr_poly(text, mod, quiet):
+    """QR code as a silk square with the dark modules cut out, centred on 0,0.
+
+    Matrix from qrencode (apt package qrencode), error correction M."""
+    import subprocess
+    rows = subprocess.run(["qrencode", "-l", "M", "-m", "0", "-t", "ASCII", text],
+                          capture_output=True, text=True, check=True).stdout.splitlines()
+    rows = [r[::2] for r in rows if r]
+    n = len(rows)
+    assert all(len(r) == n for r in rows), "qrencode output is not square"
+    dark = [box(c * mod, r * mod, (c + 1) * mod, (r + 1) * mod)
+            for r, row in enumerate(rows) for c, ch in enumerate(row) if ch == "#"]
+    full = box(-quiet * mod, -quiet * mod, (n + quiet) * mod, (n + quiet) * mod)
+    g = full.difference(unary_union(dark))
+    half = n * mod / 2
+    return affinity.translate(g, -half, -half)
 
 
 # ---------------------------------------------------------------- build
@@ -635,20 +658,68 @@ def main():
     bd.via(vv2, "VDD")
     bd.track([vv2, (bp[0] + 2.9, TPY), (bp[0], TPY - 2.9), bp], "VDD", layer=pcbnew.B_Cu, w=PWR)
 
+    # Day numbers on the front: LED n is lit from day n of December, so each LED
+    # carries its number just above it (outside, away from the garland).
+    pad_ko = []
+    for f in b.GetFootprints():
+        for pd in f.Pads():
+            bb = pd.GetBoundingBox()
+            (x0_, y0_), (x1_, y1_) = unP(bb.GetOrigin()), unP(bb.GetEnd())
+            pad_ko.append(box(min(x0_, x1_), min(y0_, y1_), max(x0_, x1_), max(y0_, y1_)).buffer(0.2))
+    pad_ko = unary_union(pad_ko)
+    labels = []
+    for k, L in enumerate(leds):
+        g = text_poly(bd, str(k + 1), 2.0)
+        c = add(L["base"], L["n"], L["sg"] * (LED_S + 1.9))
+        g = affinity.translate(g, c[0], c[1])
+        assert g.within(outline.buffer(-0.5)), f"day {k + 1} label off the board"
+        assert not g.intersects(pad_ko), f"day {k + 1} label on a pad"
+        assert not any(g.buffer(0.3).intersects(o) for o in labels), f"day {k + 1} label overlaps"
+        labels.append(g)
+    bd.poly(unary_union(labels), pcbnew.F_SilkS)
+
     # a star on the front, between the hole and the top row
-    star = Polygon([(math.sin(math.radians(36 * i)) * (2.2 if i % 2 == 0 else 0.95),
-                     11.8 - math.cos(math.radians(36 * i)) * (2.2 if i % 2 == 0 else 0.95)) for i in range(10)])
-    assert star.within(outline.buffer(-0.8)) and not star.intersects(unary_union(led_keepouts))
+    star = Polygon([(math.sin(math.radians(36 * i)) * (1.7 if i % 2 == 0 else 0.75),
+                     10.4 - math.cos(math.radians(36 * i)) * (1.7 if i % 2 == 0 else 0.75)) for i in range(10)])
+    assert star.within(outline.buffer(-0.6)) and not star.intersects(unary_union(led_keepouts))
+    assert not star.buffer(0.3).intersects(unary_union(labels)), "star touches a day number"
     bd.poly(star, pcbnew.F_SilkS)
 
     # ---------------- back silkscreen: greeting, drawing, keep-out of the holder
-    holder_ko = box(-17.0, BY - 11.5, 17.0, 99.5)
-    region = outline.buffer(-1.6).difference(holder_ko.buffer(1.0))
-
     def place_back(g, cx, cy):
         # mirror so it reads correctly from the back
         g = affinity.scale(g, -1, 1, origin=(0, 0))
         return affinity.translate(g, cx, cy)
+
+    holder_ko = box(-17.0, BY - 11.5, 17.0, 99.5)
+    region = outline.buffer(-1.6).difference(holder_ko.buffer(1.0))
+
+    # QR code to the instructions page. Silk is the light part and the modules are
+    # holes in it, so it reads dark-on-light: JLC's own codes print white modules on
+    # green, which phone cameras fail to read (pcb-playbook docs/release.md).
+    qr = qr_poly(QR_URL, QR_MOD, QR_QUIET)
+    qs = qr.bounds[2] - qr.bounds[0]
+    # no vias under it: a drilled via is a dark dot in the silk and can flip a
+    # module. Back copper is fine: the silk covers it.
+    under = []
+    for t in b.GetTracks():
+        if t.GetClass() == "PCB_VIA":
+            under.append(Point(unP(t.GetPosition())).buffer(VIA_D / 2 + 0.3))
+    under = unary_union(under)
+    region_qr = region.difference(under)
+    spot = None
+    y = 99.0
+    while spot is None and y > 40:
+        for x in [sgn * v / 4 for v in range(0, 180) for sgn in (1, -1)]:
+            sq = box(x - qs / 2, y - qs / 2, x + qs / 2, y + qs / 2)
+            if sq.within(region_qr):
+                spot = (x, y)
+                break
+        y -= 0.25
+    assert spot, "no room for the QR code"
+    qrg = place_back(qr, *spot)
+    print(f"QR {QR_URL}: {qs:.1f} mm square at {spot}")
+    region = region.difference(box(*qrg.bounds).buffer(1.2))
 
     hello = text_poly(bd, "God jul", 7.0)
     frm = text_poly(bd, "frå Amanda og Peter", 4.2)
@@ -669,21 +740,39 @@ def main():
 
     yr, y = first_fit(year, 10.0)
     hel, y = first_fit(hello, y + 1.2)
-    top_y = y + 1.5
-    best = None
-    for sc in [x / 100000 for x in range(400, 2000, 10)]:  # 1200 dpi pixels to mm
-        g = affinity.scale(art, sc, sc, origin=(0, 0))
-        h = g.bounds[3] - g.bounds[1]
-        g = place_back(g, 0, top_y + h / 2)
+    y_hel = y
+
+    def fit_art(top_y, names_below):
+        best = None
         fh = frm.bounds[3] - frm.bounds[1]
-        f = place_back(frm, 0, top_y + h + 1.5 + fh / 2)
-        if g.buffer(0.3).within(region) and f.within(region):
-            best = (sc, g, f)
-    assert best, "drawing does not fit"
-    sc, artg, frmg = best
+        for sc in [x / 100000 for x in range(400, 2000, 10)]:  # 1200 dpi pixels to mm
+            g = affinity.scale(art, sc, sc, origin=(0, 0))
+            h = g.bounds[3] - g.bounds[1]
+            g = place_back(g, 0, top_y + h / 2)
+            ok = g.buffer(0.3).within(region)
+            f = None
+            if names_below:
+                f = place_back(frm, 0, top_y + h + 1.5 + fh / 2)
+                ok = ok and f.within(region)
+            if ok:
+                best = (sc, g, f)
+        return best
+
+    # names under the drawing, or between "God jul" and the drawing: take the
+    # layout that gives the larger drawing
+    a = fit_art(y_hel + 1.5, True)
+    frm_top, y2 = first_fit(frm, y_hel + 1.0)
+    b2 = fit_art(y2 + 1.5, False)
+    if b2 and (not a or b2[0] > a[0]):
+        sc, artg, _ = b2
+        frmg = frm_top
+    else:
+        assert a, "drawing does not fit"
+        sc, artg, frmg = a
     print(f"drawing scale {sc*1200/25.4:.3f} of the original ({(artg.bounds[2]-artg.bounds[0]):.1f} x "
           f"{(artg.bounds[3]-artg.bounds[1]):.1f} mm)")
     bd.poly(unary_union([artg, frmg, hel, yr]), pcbnew.B_SilkS)
+    bd.poly(qrg, pcbnew.B_SilkS)
     # JLC order number goes under the battery holder
     t = pcbnew.PCB_TEXT(b)
     t.SetText("JLCJLCJLCJLC")

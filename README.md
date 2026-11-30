@@ -29,6 +29,7 @@ PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md 
 | Clock | 32.768 kHz crystal, Epson FC-135 7 pF (C48615) on TOSC1/TOSC2, the RTC's periodic interrupt once a second |
 | Button | TS-1187A (C318884): set date and hour, lights on/off |
 | Hanging | 3.2 mm hole in a tab at the top |
+| QR code | back, beside the holder: `https://petrepa.com/jul`, version 2-M, 0.42 mm modules, 12.2 mm with quiet zone. Silk is the light part (modules cut out), so it reads dark-on-light; no vias under it. Decoded with zbarimg from the 3D render, not yet from a printed board |
 | Programming | three pads in the trunk: VDD, UPDI, GND at 2.54 mm |
 
 The six LED lines run up the tree as a bus of six parallel tracks: the garland. Each
@@ -82,7 +83,13 @@ on-times to keep the light level (capped at 3x).
 
 ## How it behaves
 
-Instructions for the recipient, in Norwegian: [docs/bruksrettleiing.md](docs/bruksrettleiing.md).
+Instructions for the recipient, in Norwegian: https://petrepa.com/jul (source in the
+`petrepa.github.io` repo, `public/jul/index.html`), reached by the QR code on the back.
+A printable copy: [docs/bruksrettleiing.md](docs/bruksrettleiing.md).
+
+Each LED has its day number in silk beside it. The numbers follow the garland: 1-10
+along the bottom row left to right, 11-17 back right to left, 18-22, then 23 and 24
+at the top under the star.
 
 - Battery in: setting starts at once.
   1. Date: LEDs 1..n glow, n = day of December, starting at 24 (the trees are given
