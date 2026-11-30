@@ -61,7 +61,7 @@ Batteriholdaren (BT1) er ikkje med: han sit bak og blir lodda for hand.
 
 | Del | Antal | Kvifor |
 |---|---|---|
-| C70377 CR2032-BS-6-1 batteriholdar | 12 | 10 + 2 i reserve, loddast bak for hand |
+| **C22363833** Lian Xin CR2032-BS-6 batteriholdar (LCSC) | 20 | 15 + reserve, loddast bak for hand. Q&J C70377 finst ikkje hos LCSC. Mål kva tapp som er + med eit batteri i før du loddar: databladet seier det ikkje |
 | CR2032-batteri | 10 eller fleire | eitt per tre, pluss til testing |
 | UPDI-programmerar (Adafruit UPDI Friend) | 1 | sjå `docs/programmering.md`, eller USB-serie 3,3 V + 4,7 kΩ |
 
