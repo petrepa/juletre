@@ -3,11 +3,11 @@ board: juletre
 tag: v1.1.0
 lot: JTR2611A          # no per-board serial (no room for the fab's code square)
 fab: JLCPCB
-quantity: 10
+quantity: 15
 assembly: Economic, top side, all parts except BT1
-order_number:          # fill in
-ordered:               # date
-price_usd:             # boards + assembly + parts, before shipping
+order_number: W2026120105055271   # PCB + assembly SMT026113066288
+ordered: 2026-11-30
+price_usd: 141.33       # total paid incl. shipping, PayPal 81781872NN595724F (NOK 1446.85)
 shipping:              # method and price
 vat_and_fees_nok:      # on arrival
 files:                 # names of the uploaded files, from the v1.1.0 release
