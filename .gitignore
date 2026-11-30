@@ -1,0 +1,19 @@
+# KiCad noise
+*-backups/
+fp-info-cache
+*.kicad_prl
+*.lck
+_autosave-*
+*~
+*.bak
+*.net
+
+# Generated fab/report output
+out/
+*.drc.json
+*.erc.json
+
+# firmware build
+firmware/*.elf
+firmware/*.hex
+__pycache__/
