@@ -1,6 +1,6 @@
 # Build record. Draft written before ordering; fill in the blanks the day of the order.
 board: juletre
-tag: v1.0.0
+tag: v1.1.0
 lot: JTR2611A          # no per-board serial (no room for the fab's code square)
 fab: JLCPCB
 quantity: 10
@@ -10,7 +10,7 @@ ordered:               # date
 price_usd:             # boards + assembly + parts, before shipping
 shipping:              # method and price
 vat_and_fees_nok:      # on arrival
-files:                 # names of the uploaded files, from the v1.0.0 release
+files:                 # names of the uploaded files, from the v1.1.0 release
   gerbers:
   bom:
   cpl:

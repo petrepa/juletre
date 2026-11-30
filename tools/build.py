@@ -156,7 +156,7 @@ def assign_lines(leds):
 FRAME_GAP = 0.5      # QR quiet zone edge to its sketched frame
 
 
-def do_route(bd, leds, outline, via_free):
+def do_route(bd, leds, outline, via_free, extra=None):
     """Route the six LED lines with tools/router.py and add the copper to the board."""
     import router
     b = bd.b
@@ -223,6 +223,10 @@ def do_route(bd, leds, outline, via_free):
                 ts.append(term(L["ref"], "1"))
         nets[net] = [c for c, _ in ts]
         stubs += [(net, pc, g.xy(c)) for c, pc in ts]
+    for net, pads in (extra or {}).items():
+        ts = [term(r, n) for r, n in pads]
+        nets[net] = [c for c, _ in ts]
+        stubs += [(net, pc, g.xy(c)) for c, pc in ts]
     res = router.route(g, nets, iterations=int(os.environ.get("ROUTE_ITER", "40")))
 
     # who uses each cell, to know where right angles may be cut
@@ -264,6 +268,7 @@ FP = {
     "R": (f"{KLIB}/Resistor_SMD.pretty", "R_0603_1608Metric", "3d/R_0603_1608Metric.step"),
     "C": (f"{KLIB}/Capacitor_SMD.pretty", "C_0603_1608Metric", "3d/C_0603_1608Metric.step"),
     "U": (f"{KLIB}/Package_SO.pretty", "SOIC-14_3.9x8.7mm_P1.27mm", "3d/SOIC-14_3.9x8.7mm_P1.27mm.step"),
+    "CY": (f"{KLIB}/Capacitor_SMD.pretty", "C_0603_1608Metric", "3d/C_0603_1608Metric.step"),
     "Y": (f"{KLIB}/Crystal.pretty", "Crystal_SMD_3215-2Pin_3.2x1.5mm", "3d/Crystal_SMD_3215-2Pin_3.2x1.5mm.step"),
     "SW": (f"{KLIB}/Button_Switch_SMD.pretty", "SW_Push_1P1T_XKB_TS-1187A", "3d/SW_TS-1187A.wrl"),
     "BT": (PLIB, "BatteryHolder_QJ_BS-6_CR2032", "3d/BS-6_CR2032.wrl"),
@@ -281,6 +286,8 @@ PART = {
     # Epson FC-135, 7 pF, ESR 70 k max: inside the ATtiny's 80 k at CL 7.5 pF
     # (DS40001912A table 34-16). The 12.5 pF basic part (C32346, 70 k) is not: 40 k max.
     "Y": ("32.768kHz 7pF", "Q13FC13500002", "C48615"),
+    # crystal load: (6.8 + 5.5 pin) / 2 + ~1 stray = 7.15 pF against the crystal's 7 pF
+    "CY": ("6.8p C0G", "0603CG6R8C500NT", "C1679"),
     "BT": ("CR2032-BS-6-1", "CR2032-BS-6-1", "C70377"),
 }
 
@@ -567,9 +574,9 @@ def main():
 
     # 32.768 kHz crystal on TOSC1 (PB3, pin 6) and TOSC2 (PB2, pin 7), right beside
     # the pins. Footprint = Epson's recommended land (FC-135 sheet: 1.0 x 1.8 pads,
-    # 2.5 mm apart); nothing routed between the pads. No load capacitors: the pins'
-    # own 5.5 pF each (table 34-16) plus stray give about 4 pF against the crystal's
-    # 7 pF, so it runs fast by roughly 100 ppm (inferred). Firmware corrects that.
+    # 2.5 mm apart); nothing routed between the pads. Load capacitors C2, C3 (6.8 pF)
+    # straight below the pads, their ground ends joined and routed to GND by the
+    # router: with the pins' own 5.5 pF (table 34-16) the load is about 7 pF.
     bd.fp("Y", "Y1", -6.6, 94.2, nets={"1": "TOSC2", "2": "TOSC1"})
     y_r, y_l = bd.pad("Y1", "1"), bd.pad("Y1", "2")
     assert y_r[0] > y_l[0], "crystal pad 1 should face the MCU"
@@ -578,6 +585,17 @@ def main():
     yt = 92.7
     bd.track([p6, (-4.1, p6[1]), (-4.1 - (p6[1] - yt), yt), (y_l[0] + (y_l[1] - 0.65 - yt), yt),
               (y_l[0], y_l[1] - 0.65), y_l], "TOSC1")
+    CAP_Y = 96.85
+    gnd_ends = []
+    for ref, (cx_, _), net in (("C2", y_l, "TOSC1"), ("C3", y_r, "TOSC2")):
+        f = bd.fp("CY", ref, cx_, CAP_Y, rot=90)
+        pads = sorted(f.Pads(), key=lambda pd: pd.GetPosition().y)
+        pads[0].SetNet(bd.net(net))
+        pads[1].SetNet(bd.net("GND"))
+        top, bot = unP(pads[0].GetPosition()), unP(pads[1].GetPosition())
+        bd.track([(cx_, y_l[1]), top], net)
+        gnd_ends.append((ref, pads[1].GetNumber(), bot))
+    bd.track([gnd_ends[0][2], gnd_ends[1][2]], "GND", w=0.3)
 
     # decoupling across pins 1 and 14
     bd.fp("C", "C1", 0, 85.6, nets={"1": "VDD", "2": "GND"})
@@ -630,10 +648,14 @@ def main():
     p10 = pin("10")
     bd.track([p10, (0.5, p10[1]), (0.0, p10[1] + 0.5), (0.0, TPY)], "UPDI")
     bd.track([(2.54, TPY), (2.54 + (sg[0][1] - TPY), sg[0][1]), sg[0]], "GND", w=0.3)
-    vv2 = (-4.6, TPY)
+    # VDD pad to the battery: a via just above the pad, then on the back round the
+    # bottom of the trunk (the crystal's capacitors sit where the via used to be)
+    vv2 = (-2.54, 95.95)
     bd.track([(-2.54, TPY), vv2], "VDD", w=0.3)
     bd.via(vv2, "VDD")
-    bd.track([vv2, (bp[0] + 2.9, TPY), (bp[0], TPY - 2.9), bp], "VDD", layer=pcbnew.B_Cu, w=PWR)
+    yb = 97.9
+    bd.track([vv2, (vv2[0] - (yb - vv2[1]), yb), (bp[0] + 2.9, yb), (bp[0], yb - 2.9), bp], "VDD",
+             layer=pcbnew.B_Cu, w=PWR)
 
     # ---------------- LEDs: placed first, routed after
     leds = place_leds(outline)
@@ -671,7 +693,8 @@ def main():
     # no vias under the day numbers (drawn just above each LED) either
     label_zones = [box(L["centre"][0] - 2.2, L["centre"][1] - 3.3, L["centre"][0] + 2.2, L["centre"][1] - 0.6)
                    for L in leds]
-    do_route(bd, leds, outline, boxes + label_zones)
+    do_route(bd, leds, outline, boxes + label_zones,
+             extra={"GND": [(gnd_ends[0][0], gnd_ends[0][1]), ("TP3", "1")]})
 
     # LED table for the firmware: D<n> is the LED of day n
     with open(os.path.join(ROOT, "firmware", "leds.h"), "w", newline="\n") as fh:
@@ -830,22 +853,13 @@ def main():
           f"{(artg.bounds[3]-artg.bounds[1]):.1f} mm)")
     bd.poly(unary_union([artg, frmg, hel, partner, unary_union(frames)]), pcbnew.B_SilkS)
     bd.poly(qrg, pcbnew.B_SilkS)
-    # JLC order number goes under the battery holder
-    t = pcbnew.PCB_TEXT(b)
-    t.SetText("JLCJLCJLCJLC")
-    t.SetLayer(pcbnew.B_SilkS)
-    t.SetTextSize(pcbnew.VECTOR2I(MM(1.0), MM(1.0)))
-    t.SetTextThickness(MM(0.15))
-    t.SetMirrored(True)
-    t.SetPosition(P(0, BY + 4.5))
-    b.Add(t)
     # revision, front, in the trunk
     t = pcbnew.PCB_TEXT(b)
     t.SetText("REV ${REV_ETCH}")
     t.SetLayer(pcbnew.F_SilkS)
     t.SetTextSize(pcbnew.VECTOR2I(MM(0.8), MM(0.8)))
     t.SetTextThickness(MM(0.15))
-    t.SetPosition(P(-11.0, 97.6))
+    t.SetPosition(P(-12.6, 97.9))
     b.Add(t)
 
     # ---------------- design rules

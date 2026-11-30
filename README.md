@@ -13,7 +13,7 @@ and a greeting from Amanda and Peter drawn on the back. Ten to be made at JLCPCB
 The lit picture is painted over the render to show the idea. Real brightness is set
 in firmware and has not been seen yet.
 
-**Status:** v1.0.0 released 2026-11-30 (order files on the GitHub release), not ordered, not built. Model A: `tools/build.py`
+**Status:** v1.1.0 released 2026-11-30 (order files on the GitHub release), not ordered, not built. Model A: `tools/build.py`
 is the source of the board. GUI edits are lost on the next run.
 
 PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md first).
@@ -26,7 +26,7 @@ PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md 
 | LEDs | 24 x XL-1608WWC-06, 0603 warm white 2500-3000 K (LCSC C965810) |
 | Controller | ATtiny414 (C189365), charlieplexing 24 LEDs on six lines, 33 ohm per line |
 | Power | one CR2032 in a Q&J CR2032-BS-6-1 holder on the back (C70377) |
-| Clock | 32.768 kHz crystal, Epson FC-135 7 pF (C48615) on TOSC1/TOSC2, the RTC's periodic interrupt once a second |
+| Clock | 32.768 kHz crystal, Epson FC-135 7 pF (C48615) with 6.8 pF C0G load capacitors (C1679) on TOSC1/TOSC2, the RTC's periodic interrupt once a second |
 | Button | TS-1187A (C318884): set date and hour, lights on/off |
 | Hanging | 3.2 mm hole in a tab at the top |
 | QR code | back, left of the holder, mirrored by a box with "Jul 2026" on the right, both in sketched frames: `https://petrepa.com/juletre`, version 2-L (L: version 3-M would not fit beside the drawing), 0.42 mm modules, 12.2 mm with quiet zone. Silk is the light part (modules cut out), so it reads dark-on-light; no vias under it. Decoded with zbarimg from the 3D render, not yet from a printed board |
@@ -60,8 +60,8 @@ anyway for the daily lit hours.
 
 The ATtiny has no calendar, only a counter. The recipient tells it the day and the
 hour once with the button, and a 32.768 kHz crystal keeps time from there: ±20 ppm
-plus about 100 ppm from running without load capacitors (inferred), so a few minutes
-by New Year. The internal 32 kHz oscillator was the free option: ±3 % at 25 °C
+so under a minute by New Year (load capacitors C2, C3 bring the load to the
+crystal's 7 pF). The internal 32 kHz oscillator was the free option: ±3 % at 25 °C
 (DS40001912A table 34-15), up to 17 hours wrong by the 24th, so the 24th light could
 come a day early or late. The crystal costs about 0.20 USD a board plus one extended
 part fee.
@@ -136,7 +136,7 @@ the day of the order.
   Remove order number: "Specify location": `JLCJLCJLCJLC` is drawn on the back under
   the battery holder.
 - Assembly: Economic, top side, 10 boards. Upload `out/jlc/bom.csv` and `cpl.csv`.
-  Three extended part types (LED, ATtiny414, crystal), three basic.
+  Four extended part types (LED, ATtiny414, crystal, 6.8 pF), three basic.
 - In the placement preview, check before paying: U1 pin 1 (dot) is top left, next to
   C1. Every LED's cathode (pad 1, green mark) sits on the pad whose net is its cathode
   line; in KiCad, pad 1 is the left end at rotation 0. If JLC shows the LEDs turned

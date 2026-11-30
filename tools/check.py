@@ -66,6 +66,8 @@ check(fps["BT1"].IsFlipped(), "BT1 on the back")
 check(all(not fps[r].IsFlipped() for r in fps if r != "BT1"), "everything else on the front")
 check(set(nets["SW1"].values()) == {"BTN", "GND"}, "SW1 between BTN and GND")
 check(sorted(nets["Y1"].values()) == ["TOSC1", "TOSC2"], "Y1 across TOSC1/TOSC2")
+check(sorted(nets["C2"].values()) == ["GND", "TOSC1"], "C2 from TOSC1 to GND")
+check(sorted(nets["C3"].values()) == ["GND", "TOSC2"], "C3 from TOSC2 to GND")
 check([nets[t]["1"] for t in ("TP1", "TP2", "TP3")] == ["VDD", "UPDI", "GND"], "programming pads VDD, UPDI, GND")
 
 # LCSC field on every assembled part

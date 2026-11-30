@@ -73,5 +73,5 @@ WSL ser ikkje USB-einingar utan `usbipd`. Køyr heller avrdude rett i Windows.
 |---|---|
 | `UPDI initialisation failed` | GND kopla? Straum på kortet (batteri eller 3V3)? TX-motstanden på plass? Stiftlista heilt inntil padane? |
 | Programmert, men ingen lys | Batteriet rett veg? Mål 2,8 til 3,2 V mellom VDD- og GND-padane |
-| Lysa kjem, men klokka står | Krystallen startar ikkje. Sjå README, «Not done yet» |
+| Lysa kjem, men klokka står | Krystallen startar ikkje: sjekk lodding på Y1, C2 og C3 |
 | Lyset er for sterkt eller svakt | `BASE` i `firmware/main.c`, programmer på nytt |

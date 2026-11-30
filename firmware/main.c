@@ -35,9 +35,9 @@
 static const uint8_t windows[][2] = {{6, 10}, {15, 23}};
 #define N_WINDOWS (sizeof windows / sizeof windows[0])
 
-/* Crystal correction in ppm, positive when the clock runs fast. Without load
- * capacitors it is expected to run fast by about 100 ppm (inferred, 9 s a day):
- * measure over a few days at bring-up and set this. */
+/* Crystal correction in ppm, positive when the clock runs fast. With C2, C3 the
+ * load is close to the crystal's 7 pF, so this should stay near 0 (the crystal is
+ * +-20 ppm): measure over a few days at bring-up and set it if needed. */
 #ifndef XTAL_PPM
 #define XTAL_PPM 0
 #endif

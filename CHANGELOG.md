@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0] - 2026-11-30
+
+v1.0.0 was never manufactured.
+
+- Load capacitors C2, C3 (6.8 pF C0G) for the crystal, placed by JLC: the
+  load is now about 7 pF, as the crystal is specified, not about 4 pF.
+- VDD via for the programming pad moved to make room for them.
+- JLCJLCJLCJLC order-number text removed: ordered with "Remove Mark".
+
 ## [1.0.0] - 2026-11-30
 
 First release, for the first order of 10.
