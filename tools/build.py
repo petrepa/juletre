@@ -11,10 +11,10 @@ Circuit: ATtiny414 drives 24 warm-white LEDs by charlieplexing on six lines
 is lit at a time; brightness and twinkle are firmware. A button on PB1 wakes it.
 Power is one CR2032 in a holder on the back. UPDI pads on the front for flashing.
 
-The six lines run up the tree as a bus of parallel tracks on F.Cu: the garland.
-Each LED sits beside the bus. A pad whose line is the bus's nearest track joins it
-on F.Cu; any other pad drops through a via, runs under the bus on B.Cu and comes
-up on its own track.
+The LEDs are placed first, at random but evenly spread (best-candidate sampling,
+fixed seed), LED 24 alone at the top; their day numbers are shuffled. Then
+tools/router.py routes the six lines, on the back where it can, with short hops on
+the front where two nets must cross.
 """
 import glob
 import math
@@ -49,15 +49,10 @@ def unP(v):
 
 # ---------------------------------------------------------------- design rules
 TRACK = 0.2          # signal width
-PITCH = 0.8          # bus track pitch
-NTRK = 6
-HALF = (NTRK - 1) / 2 * PITCH + TRACK / 2      # 2.1: bus copper half-width
 VIA_D, VIA_DRILL = 0.6, 0.3
-VIA1_S = 2.75        # |offset| of the escape via beside the bus
-LED_S = 4.2          # |offset| of the LED centre from the bus centre line
-EDGE = 0.5           # copper to board edge, as drawn
-R_TURN = 2.6         # bus turn radius at the centre line (innermost track 0.6)
 PWR = 0.4            # VDD/GND width
+NTRK = 6
+LINES = ["PA6", "PA5", "PA4", "PA3", "PA2", "PA1"]   # the six charlieplex lines
 
 # ---------------------------------------------------------------- outline
 # Right half, clockwise from the apex. Four tiers, then the trunk.
@@ -76,39 +71,10 @@ def outline_poly():
     return poly.simplify(0.005)
 
 
-# ---------------------------------------------------------------- garland path
-# Bus centre line. Tracks offset along the left normal by s_k = (2.5 - k) * PITCH.
-# Turn radius per vertex: R_TURN at corners, large on the shallow sag of a row.
-PATH = [((-12, 82.2), None),
-        ((-12, 79.0), R_TURN),     # up into tier 4, turn left
-        ((-40, 79.0), R_TURN),     # bottom run, hairpin up
-        ((-34, 72.0), R_TURN),     # row 4 starts, going right
-        ((0, 73.5), 25),
-        ((34, 72.0), R_TURN),      # hairpin up-left past the tier 3 notch
-        ((26, 64.0), R_TURN),
-        ((26.5, 55.0), R_TURN),    # row 3, going left
-        ((0, 56.5), 25),
-        ((-26.5, 55.0), R_TURN),   # hairpin up-right past the tier 2 notch
-        ((-17, 45.5), R_TURN),
-        ((-15.5, 36.0), R_TURN),   # row 2, going right
-        ((0, 37.5), 25),
-        ((15.5, 36.0), R_TURN),    # hairpin up-left past the tier 1 notch
-        ((6, 26.5), R_TURN),
-        ((5.5, 19.0), R_TURN),     # row 1, going left
-        ((-4.5, 19.0), None)]
-
-# Line on each track, by index k (k = 0 has the largest offset). MCU pin order.
-LINES = ["PA6", "PA5", "PA4", "PA3", "PA2", "PA1"]
-
-# LED x positions per row, and the path segment of each row (index of its first
-# vertex in PATH). Rows with a sag have two straight halves; the code picks the
-# half whose x range holds the LED.
-ROWS = [  # (first vertex, last vertex, x list, preferred side: +1 above, -1 below)
-    (3, 5, [-30.5, -25.5, -20.5, -15.5, -10.5, -5.5, 3.0, 8.0, 13.0, 18.0]),
-    (7, 9, [21.0, 15.0, 9.0, 3.0, -4.0, -10.0, -16.0]),
-    (11, 13, [-11.5, -7.7, -4.0, 3.85, 7.05]),
-    (15, 16, [1.5, -3.0]),
-]
+# ---------------------------------------------------------------- LED placement
+SEED = 24            # change to get another random layout
+LED_TOP = (0.0, 16.0)        # LED 24, alone under the star
+LED_ZONE_Y = (27.0, 77.5)    # the others: from tier 2 down to above the trunk
 
 
 def unit(v):
@@ -124,52 +90,172 @@ def add(a, b, k=1.0):
     return (a[0] + b[0] * k, a[1] + b[1] * k)
 
 
-def build_path():
-    """Centre line as primitives: ('L', a, b) and ('A', centre, t1, t2, sign, R).
+def place_leds(outline):
+    """23 LEDs by best-candidate sampling (each new one is the farthest of 40 random
+    candidates from those already placed), then numbers 1..23 shuffled over them.
+    The LED body and its number above it must sit 1.2 mm inside the edge."""
+    rnd = Rng(SEED)
+    inner = outline.buffer(-1.2)
+    x0, _, x1, _ = outline.bounds
+    y0, y1 = LED_ZONE_Y
 
-    sign = +1 for a left turn (centre on the left-normal side)."""
-    pts = [p for p, _ in PATH]
-    prims = []
-    cur = pts[0]
-    for i in range(1, len(pts) - 1):
-        p, r = PATH[i]
-        d1 = unit((p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]))
-        d2 = unit((pts[i + 1][0] - p[0], pts[i + 1][1] - p[1]))
-        cross = d1[0] * d2[1] - d1[1] * d2[0]
-        theta = math.acos(max(-1, min(1, d1[0] * d2[0] + d1[1] * d2[1])))
-        t = r * math.tan(theta / 2)
-        t1 = add(p, d1, -t)
-        t2 = add(p, d2, t)
-        sign = 1 if cross < 0 else -1
-        c = add(t1, lnorm(d1), sign * r)
-        prims.append(("L", cur, t1))
-        prims.append(("A", c, t1, t2, sign, r))
-        cur = t2
-    prims.append(("L", cur, pts[-1]))
-    for pr in prims:
-        if pr[0] == "L":
-            assert math.dist(pr[1], pr[2]) > 0.3, f"segment eaten by turns near {pr}"
-    return prims
+    def fits(c):
+        body = box(c[0] - 1.6, c[1] - 3.2, c[0] + 1.6, c[1] + 0.9)  # LED and number
+        return body.within(inner)
 
-
-def s_of(k):
-    return (NTRK - 1) / 2 * PITCH - k * PITCH
-
-
-def centreline(prims, step=0.2):
     pts = []
-    for pr in prims:
-        if pr[0] == "L":
-            pts += [pr[1], pr[2]]
+    while len(pts) < 23:
+        best, bd_ = None, -1
+        for _ in range(40):
+            c = (round(x0 + rnd.rand() * (x1 - x0), 2), round(y0 + rnd.rand() * (y1 - y0), 2))
+            if not fits(c):
+                continue
+            d = min([math.dist(c, p) for p in pts] + [math.dist(c, LED_TOP) * 1.0, 1e9])
+            if d > bd_:
+                best, bd_ = c, d
+        if best:
+            pts.append(best)
+    assert fits(LED_TOP), "LED 24 does not fit at the top"
+    days = list(range(1, 24))
+    for k in range(len(days) - 1, 0, -1):     # Fisher-Yates
+        j = int(rnd.rand() * (k + 1))
+        days[k], days[j] = days[j], days[k]
+    leds = [dict(ref=f"D{d}", day=d, centre=p) for d, p in zip(days, pts)]
+    leds.append(dict(ref="D24", day=24, centre=LED_TOP))
+    leds.sort(key=lambda L: L["day"])
+    gap = min(math.dist(a["centre"], b["centre"]) for a in leds for b in leds if a is not b)
+    print(f"LEDs placed, closest pair {gap:.1f} mm apart")
+    return leds
+
+
+def assign_lines(leds):
+    """Give each LED an (anode, cathode) line pair, each pair used once. Lines get a
+    home area (k-means over the LEDs), and an LED takes the free pair whose homes are
+    nearest it, so each net stays in its part of the tree."""
+    pts = [L["centre"] for L in leds]
+    homes = [pts[int(k * (len(pts) - 1) / (NTRK - 1))] for k in range(NTRK)]
+    for _ in range(30):
+        groups = [[] for _ in homes]
+        for p in pts:
+            groups[min(range(NTRK), key=lambda k: math.dist(p, homes[k]))].append(p)
+        homes = [(sum(q[0] for q in g) / len(g), sum(q[1] for q in g) / len(g)) if g else h
+                 for g, h in zip(groups, homes)]
+    pairs = [(a, c) for a in range(NTRK) for c in range(NTRK) if a != c]
+    cand = sorted(((math.dist(L["centre"], homes[a]) + math.dist(L["centre"], homes[c]), i, (a, c))
+                   for i, L in enumerate(leds) for (a, c) in pairs))
+    done, used = set(), set()
+    for cost, i, pr in cand:
+        if i in done or pr in used:
+            continue
+        leds[i]["anode"], leds[i]["cathode"] = pr
+        done.add(i)
+        used.add(pr)
+    assert len(done) == len(leds)
+
+
+FRAME_GAP = 0.5      # QR quiet zone edge to its sketched frame
+
+
+def do_route(bd, leds, outline, via_free):
+    """Route the six LED lines with tools/router.py and add the copper to the board."""
+    import router
+    b = bd.b
+    x0, y0, x1, y1 = outline.bounds
+    g = router.Grid(x0 - 1, y0 - 1, x1 + 1, y1 + 1)
+    # outside the board, the hanging hole
+    inside = outline.buffer(-router.EDGE_R)
+    from shapely.prepared import prep
+    pin_ = prep(inside)
+    for c in range(g.nx * g.ny):
+        if not pin_.contains(Point(*g.xy(c))):
+            g.allow[0][c] = g.allow[1][c] = -1
+    hole = Point(TAB_C).buffer(HOLE_D / 2 + 0.25 + 0.46)
+    for c in g.cells_near(hole, 0.01):
+        g.allow[0][c] = g.allow[1][c] = -1
+    # fixed copper: pads and the tracks already drawn
+    smd = []
+    for f in b.GetFootprints():
+        for pd in f.Pads():
+            bb = pd.GetBoundingBox()
+            (ax, ay), (cx_, cy_) = unP(bb.GetOrigin()), unP(bb.GetEnd())
+            shp = box(min(ax, cx_), min(ay, cy_), max(ax, cx_), max(ay, cy_))
+            net = pd.GetNetname() or "~"
+            for layer, lid in ((0, pcbnew.F_Cu), (1, pcbnew.B_Cu)):
+                if pd.IsOnLayer(lid):
+                    cells = g.cells_near(shp, router.FIXED_R)
+                    if net == "~":
+                        g.block(layer, cells)
+                    else:
+                        g.reserve(layer, cells, net)
+            if pd.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+                smd.append(shp)
+    for t in b.GetTracks():
+        net = t.GetNetname()
+        if t.GetClass() == "PCB_VIA":
+            shp = Point(unP(t.GetPosition())).buffer(VIA_D / 2)
+            for layer in (0, 1):
+                g.reserve(layer, g.cells_near(shp, router.FIXED_R), net)
         else:
-            _, c, t1, t2, sign, r = pr
-            a1 = math.atan2(t1[1] - c[1], t1[0] - c[0])
-            a2 = math.atan2(t2[1] - c[1], t2[0] - c[0])
-            da = (a2 - a1 + math.pi) % (2 * math.pi) - math.pi
-            n = max(4, int(abs(da) * r / step))
-            pts += [(c[0] + r * math.cos(a1 + da * j / n), c[1] + r * math.sin(a1 + da * j / n))
-                    for j in range(n + 1)]
-    return LineString(pts)
+            shp = LineString([unP(t.GetStart()), unP(t.GetEnd())]).buffer(pcbnew.ToMM(t.GetWidth()) / 2)
+            layer = 0 if t.GetLayer() == pcbnew.F_Cu else 1
+            g.reserve(layer, g.cells_near(shp, router.FIXED_R), net)
+    for c in g.cells_near(unary_union(smd), router.VIA_PAD_R):
+        g.novia[c] = True
+    for c in g.cells_near(unary_union(via_free), 0.6):
+        g.novia[c] = True
+
+    # terminals: the grid cell inside each pad nearest its centre
+    def term(ref, num):
+        px, py = bd.pad(ref, num)
+        best = min((c for c in g.cells_near(Point(px, py), 0.45)), key=lambda c: math.dist(g.xy(c), (px, py)))
+        return best, (px, py)
+
+    nets, stubs = {}, []
+    for ln in LINES:
+        net = "L_" + ln
+        r = [f for f in b.GetFootprints() if f.GetReference().startswith("R")
+             and any(p.GetNetname() == net for p in f.Pads())][0].GetReference()
+        ts = [term(r, "2")]
+        for L in leds:
+            if LINES[L["anode"]] == ln:
+                ts.append(term(L["ref"], "2"))
+            if LINES[L["cathode"]] == ln:
+                ts.append(term(L["ref"], "1"))
+        nets[net] = [c for c, _ in ts]
+        stubs += [(net, pc, g.xy(c)) for c, pc in ts]
+    res = router.route(g, nets, iterations=int(os.environ.get("ROUTE_ITER", "40")))
+
+    # who uses each cell, to know where right angles may be cut
+    users = {}
+    for net, paths in res.items():
+        for path in paths:
+            for lc in path:
+                users.setdefault(lc, set()).add(net)
+
+    nf = nb = nv = 0
+    for net, paths in res.items():
+        def other(l, c, net=net):
+            if not g.ok(l, c, net):
+                return 1
+            return len(users.get((l, c), set()) - {net})
+        joins = {pth[0] for pth in paths} | {pth[-1] for pth in paths}
+        for path in paths:
+            runs, vias = router.to_geometry(g, path, other, joins)
+            for l, pts in runs:
+                if len(pts) > 1:
+                    bd.track(pts, net, layer=pcbnew.F_Cu if l == 0 else pcbnew.B_Cu)
+                    length = sum(math.dist(a, c) for a, c in zip(pts, pts[1:]))
+                    if l == 0:
+                        nf += length
+                    else:
+                        nb += length
+            for v in vias:
+                bd.via(v, net)
+                nv += 1
+    for net, a, c in stubs:
+        if math.dist(a, c) > 1e-6:
+            bd.track([a, c], net)
+    print(f"routed: {nb:.0f} mm on the back, {nf:.0f} mm on the front, {nv} vias")
 
 
 # ---------------------------------------------------------------- footprints
@@ -462,150 +548,6 @@ def main():
         b.Add(s)
     bd.fp("H", "H1", *TAB_C)
 
-    # ---------------- bus
-    prims = build_path()
-    cl = centreline(prims)
-    band = cl.buffer(HALF, cap_style=2, join_style=1)
-    inside = outline.buffer(-EDGE)
-    assert band.within(inside), "garland bus too close to the edge: " + str(band.difference(inside).bounds)
-
-    # ---------------- LEDs
-    lines_used = {}
-    led_keepouts = []
-    leds = []
-    pairs = [(a, c) for a in range(NTRK) for c in range(NTRK) if a != c]
-    ref = 1
-    for (v0, v1, xs) in ROWS:
-        segs = [pr for pr in prims if pr[0] == "L"]
-        for x in xs:
-            seg = None
-            for pr in segs:
-                a, c = pr[1], pr[2]
-                lo, hi = sorted((a[0], c[0]))
-                if lo + 1.4 <= x <= hi - 1.4 and abs(a[1] - c[1]) < abs(a[0] - c[0]):
-                    ya = a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0])
-                    # the row whose vertex y is nearest
-                    if abs(ya - PATH[v0][0][1]) < 4:
-                        seg = (a, c, ya)
-                        break
-            assert seg, f"no straight row segment at x={x} row {v0}"
-            a, c, ya = seg
-            d = unit((c[0] - a[0], c[1] - a[1]))
-            n = lnorm(d)
-            base = (x, ya)
-            placed = None
-            for side in (1, -1):
-                sg = side if n[1] < 0 else -side   # side +1 = above (up on the board)
-                centre = add(base, n, sg * LED_S)
-                ko = Polygon([add(add(base, d, du), n, sg * ds) for du, ds in
-                              ((-1.6, HALF + 0.25), (1.6, HALF + 0.25), (1.6, LED_S + 0.8), (-1.6, LED_S + 0.8))])
-                hits = band.intersection(ko).area > 1e-6
-                if not hits and ko.within(inside) and not any(ko.intersects(k) for k in led_keepouts):
-                    placed = (sg, centre, ko)
-                    break
-            assert placed, f"no room for LED at x={x}, row {v0}"
-            sg, centre, ko = placed
-            led_keepouts.append(ko)
-            ang = -math.degrees(math.atan2(d[1], d[0]))
-            above = (sg * n[1]) < 0
-            if not above:
-                print(f"  note: D{ref} at x={x} sits below the garland")
-            leds.append(dict(ref=f"D{ref}", centre=centre, ang=ang, d=d, n=n, sg=sg, base=base))
-            ref += 1
-    assert len(leds) == 24, len(leds)
-
-    # charlieplex assignment: fewest vias first
-    used = set()
-    for L in leds:
-        near = 0 if L["sg"] > 0 else NTRK - 1
-        best = min((p for p in pairs if p not in used),
-                   key=lambda p: ((p[0] != near) + (p[1] != near), abs(p[0] - p[1]), p))
-        used.add(best)
-        L["anode"], L["cathode"] = best
-        L["near"] = near
-
-    # place LEDs, read pads back
-    junctions = {k: [] for k in range(NTRK)}  # track k: (point, via?)
-    for L in leds:
-        an, ca = LINES[L["anode"]], LINES[L["cathode"]]
-        f = bd.fp("LED", L["ref"], *L["centre"], rot=L["ang"],
-                  nets={"2": "L_" + an, "1": "L_" + ca})
-        for num, k in (("2", L["anode"]), ("1", L["cathode"])):
-            px, py = bd.pad(L["ref"], num)
-            rel = (px - L["base"][0], py - L["base"][1])
-            u = rel[0] * L["d"][0] + rel[1] * L["d"][1]
-            s = rel[0] * L["n"][0] + rel[1] * L["n"][1]
-            assert abs(abs(s) - LED_S) < 0.01, "LED not parallel to bus"
-            foot = add(L["base"], L["d"], u)
-            net = "L_" + LINES[k]
-            sg = 1 if s > 0 else -1
-            if k == L["near"]:
-                j = add(foot, L["n"], s_of(k))
-                bd.track([(px, py), j], net)
-                junctions[k].append(j)
-            else:
-                v1 = add(foot, L["n"], sg * VIA1_S)
-                v2 = add(foot, L["n"], s_of(k))
-                bd.track([(px, py), v1], net)
-                bd.via(v1, net)
-                bd.track([v1, v2], net, layer=pcbnew.B_Cu)
-                bd.via(v2, net)
-                junctions[k].append(v2)
-
-    # bus tracks, split at junctions, each cut back to its last junction
-    for k in range(NTRK):
-        s = s_of(k)
-        net = "L_" + LINES[k]
-        pieces = []  # ("L", a, b) or ("A", a, m, b), in path order
-        for pr in prims:
-            if pr[0] == "L":
-                a, c = pr[1], pr[2]
-                d = unit((c[0] - a[0], c[1] - a[1]))
-                n = lnorm(d)
-                A, C = add(a, n, s), add(c, n, s)
-                L = math.dist(A, C)
-                cuts = []
-                for j in junctions[k]:
-                    t = (j[0] - A[0]) * d[0] + (j[1] - A[1]) * d[1]
-                    off = math.dist(j, add(A, d, t))
-                    if off < 1e-3 and 1e-3 < t < L - 1e-3:
-                        cuts.append(t)
-                pts = [A] + [add(A, d, t) for t in sorted(cuts)] + [C]
-                pieces += [("L", p, q) for p, q in zip(pts, pts[1:])]
-            else:
-                _, c0, t1, t2, sign, r = pr
-                rr = r - sign * s
-                assert rr >= 0.5, "track turn radius too tight"
-                a1 = math.atan2(t1[1] - c0[1], t1[0] - c0[0])
-                a2 = math.atan2(t2[1] - c0[1], t2[0] - c0[0])
-                da = (a2 - a1 + math.pi) % (2 * math.pi) - math.pi
-                pa = (c0[0] + rr * math.cos(a1), c0[1] + rr * math.sin(a1))
-                pm = (c0[0] + rr * math.cos(a1 + da / 2), c0[1] + rr * math.sin(a1 + da / 2))
-                pb = (c0[0] + rr * math.cos(a2), c0[1] + rr * math.sin(a2))
-                pieces.append(("A", pa, pm, pb))
-        jset = junctions[k]
-        while pieces and not any(math.dist(pieces[-1][-1], j) < 1e-3 for j in jset):
-            pieces.pop()
-        assert pieces, f"track {k} has no junction"
-        for pc in pieces:
-            if pc[0] == "L":
-                bd.track([pc[1], pc[2]], net)
-            else:
-                bd.arc(pc[1], pc[2], pc[3], net)
-    # LED table for the firmware, in garland order (D1 bottom left ... D24 top)
-    with open(os.path.join(ROOT, "firmware", "leds.h"), "w", newline="\n") as fh:
-        fh.write("/* Generated by tools/build.py. Do not edit. Charlieplex map: PORTA bit of\n"
-                 " * the anode line and the cathode line of D1..D24, along the garland. */\n")
-        fh.write("#define N_LEDS %d\n" % len(leds))
-        fh.write("static const uint8_t led_map[N_LEDS][2] = {\n")
-        for L in leds:
-            a, c = LINES[L["anode"]], LINES[L["cathode"]]
-            fh.write("    {%s, %s},  /* %s */\n" % (a[2], c[2], L["ref"]))
-        fh.write("};\n")
-    used_j = sum(len(v) for v in junctions.values())
-    nvias = sum(1 for L in leds for k in (L["anode"], L["cathode"]) if k != L["near"])
-    print(f"LEDs {len(leds)}, junctions {used_j}, pads through vias {nvias}")
-
     # ---------------- trunk: MCU, resistors, button, programming pads
     UX, UY = 0.0, 91.0
     bd.fp("U", "U1", UX, UY, nets={"1": "VDD", "14": "GND", "2": "PA4", "3": "PA5", "4": "PA6",
@@ -620,22 +562,8 @@ def main():
         py = pin(RPIN[ln])[1]
         bd.fp("R", f"R{i + 1}", rx, py, rot=rot, nets={"1": ln, "2": "L_" + ln})
         RPOS[ln] = (f"R{i + 1}", rx, rot)
-    # bus start: track k at x = -12 - s_k, y = 82.2
-    top = PATH[0][0][1]
-    bx = {LINES[k]: PATH[0][0][0] - s_of(k) for k in range(NTRK)}
-    # left lines: pin -> R -> left -> up into the bus
-    for ln in ("PA4", "PA5", "PA6"):
-        r = RPOS[ln][0]
-        bd.track([pin(RPIN[ln]), bd.pad(r, "1")], ln)
-        p2 = bd.pad(r, "2")
-        bd.track(chamfer([p2, (bx[ln], p2[1]), (bx[ln], top)]), "L_" + ln)
-    # right lines: pin -> R -> right -> up -> left over the chip -> up into the bus
-    RIGHT = {"PA3": (11.0, 84.6), "PA2": (11.8, 83.8), "PA1": (12.6, 83.0)}
-    for ln, (xr, yh) in RIGHT.items():
-        r = RPOS[ln][0]
-        bd.track([pin(RPIN[ln]), bd.pad(r, "1")], ln)
-        p2 = bd.pad(r, "2")
-        bd.track(chamfer([p2, (xr, p2[1]), (xr, yh), (bx[ln], yh), (bx[ln], top)]), "L_" + ln)
+    for ln in LINES:
+        bd.track([pin(RPIN[ln]), bd.pad(RPOS[ln][0], "1")], ln)
 
     # 32.768 kHz crystal on TOSC1 (PB3, pin 6) and TOSC2 (PB2, pin 7), right beside
     # the pins. Footprint = Epson's recommended land (FC-135 sheet: 1.0 x 1.8 pads,
@@ -707,8 +635,56 @@ def main():
     bd.via(vv2, "VDD")
     bd.track([vv2, (bp[0] + 2.9, TPY), (bp[0], TPY - 2.9), bp], "VDD", layer=pcbnew.B_Cu, w=PWR)
 
-    # Day numbers on the front: LED n is lit from day n of December, so each LED
-    # carries its number just above it (outside, away from the garland).
+    # ---------------- LEDs: placed first, routed after
+    leds = place_leds(outline)
+    assign_lines(leds)
+    for L in leds:
+        bd.fp("LED", L["ref"], *L["centre"], rot=0,
+              nets={"2": "L_" + LINES[L["anode"]], "1": "L_" + LINES[L["cathode"]]})
+    led_keepouts = [box(L["centre"][0] - 1.6, L["centre"][1] - 0.9, L["centre"][0] + 1.6, L["centre"][1] + 0.9)
+                    for L in leds]
+
+    # QR code and its partner box, mirrored either side of the battery holder on the
+    # back. Found before routing so the router keeps vias out of both.
+    holder_ko = box(-17.0, BY - 11.5, 17.0, 99.5)
+    back_region = outline.buffer(-1.6).difference(holder_ko.buffer(1.0))
+    # the two boxes sit beside the holder: a little tighter there
+    box_region = outline.buffer(-1.1).difference(holder_ko.buffer(0.6))
+    qr = qr_poly(QR_URL, QR_MOD, QR_QUIET)
+    qs = qr.bounds[2] - qr.bounds[0]
+    fs = qs + 2 * FRAME_GAP
+    spot = None
+    for y in [99 - v / 4 for v in range(0, 240)]:
+        for x in [fs / 2 + 1.0 + v / 4 for v in range(0, 160)]:
+            sq1 = box(x - fs / 2, y - fs / 2, x + fs / 2, y + fs / 2)
+            sq2 = box(-x - fs / 2, y - fs / 2, -x + fs / 2, y + fs / 2)
+            if sq1.within(box_region) and sq2.within(box_region):
+                spot = (x, y)
+                break
+        if spot:
+            break
+    assert spot, "no room for the QR code and its partner"
+    assert spot[1] > BY - 16, "QR boxes ended up above the holder, not beside it"
+    boxes = [box(sx * spot[0] - fs / 2, spot[1] - fs / 2, sx * spot[0] + fs / 2, spot[1] + fs / 2)
+             for sx in (1, -1)]
+
+    # no vias under the day numbers (drawn just above each LED) either
+    label_zones = [box(L["centre"][0] - 2.2, L["centre"][1] - 3.3, L["centre"][0] + 2.2, L["centre"][1] - 0.6)
+                   for L in leds]
+    do_route(bd, leds, outline, boxes + label_zones)
+
+    # LED table for the firmware: D<n> is the LED of day n
+    with open(os.path.join(ROOT, "firmware", "leds.h"), "w", newline="\n") as fh:
+        fh.write("/* Generated by tools/build.py. Do not edit. Charlieplex map: PORTA bit of\n"
+                 " * the anode line and the cathode line of the LED for day 1..24. */\n")
+        fh.write("#define N_LEDS %d\n" % len(leds))
+        fh.write("static const uint8_t led_map[N_LEDS][2] = {\n")
+        for L in leds:
+            a_, c_ = LINES[L["anode"]], LINES[L["cathode"]]
+            fh.write("    {%s, %s},  /* %s */\n" % (a_[2], c_[2], L["ref"]))
+        fh.write("};\n")
+
+    # Day numbers on the front, just above each LED.
     pad_ko = []
     for f in b.GetFootprints():
         for pd in f.Pads():
@@ -717,12 +693,16 @@ def main():
             pad_ko.append(box(min(x0_, x1_), min(y0_, y1_), max(x0_, x1_), max(y0_, y1_)).buffer(0.2))
     pad_ko = unary_union(pad_ko)
     labels = []
+    vias_g = unary_union([Point(unP(t.GetPosition())).buffer(VIA_D / 2 + 0.15)
+                          for t in b.GetTracks() if t.GetClass() == "PCB_VIA"])
     for k, L in enumerate(leds):
         g = text_poly(bd, str(k + 1), 2.0)
-        c = add(L["base"], L["n"], L["sg"] * (LED_S + 1.9))
+        c = (L["centre"][0], L["centre"][1] - 1.95)
         g = affinity.translate(g, c[0], c[1])
         assert g.within(outline.buffer(-0.5)), f"day {k + 1} label off the board"
         assert not g.intersects(pad_ko), f"day {k + 1} label on a pad"
+        if g.intersects(vias_g):
+            print(f"  note: day {k + 1} label crosses a via")
         assert not any(g.buffer(0.3).intersects(o) for o in labels), f"day {k + 1} label overlaps"
         labels.append(g)
     bd.poly(unary_union(labels), pcbnew.F_SilkS)
@@ -730,7 +710,7 @@ def main():
     # Front decoration, in the hand-drawn marker style of the drawing on the back:
     # a sketched line inside the outline, a sketched star at the top and a few
     # baubles. Kept off pads, LEDs, day numbers and the garland.
-    keep = unary_union([pad_ko, unary_union(led_keepouts).buffer(0.2),
+    keep = unary_union([pad_ko, unary_union(led_keepouts).buffer(0.2), vias_g,
                         unary_union(labels).buffer(0.45), Point(TAB_C).buffer(TAB_R + 0.3)])
     deco = []
 
@@ -758,7 +738,7 @@ def main():
     deco.append(star)
 
     # baubles: a circle, a cap and a hook, in empty spots away from the garland
-    avoid = unary_union([keep, band.buffer(0.8), star.buffer(1.0)])
+    avoid = unary_union([keep, unary_union(led_keepouts).buffer(3.5), star.buffer(1.0)])
     free = outline.buffer(-4.0).difference(avoid)
     spots = []
     for y in frange(16, 78, 0.5):
@@ -783,39 +763,25 @@ def main():
         g = affinity.scale(g, -1, 1, origin=(0, 0))
         return affinity.translate(g, cx, cy)
 
-    holder_ko = box(-17.0, BY - 11.5, 17.0, 99.5)
-    region = outline.buffer(-1.6).difference(holder_ko.buffer(1.0))
-
-    # QR code to the instructions page. Silk is the light part and the modules are
-    # holes in it, so it reads dark-on-light: JLC's own codes print white modules on
-    # green, which phone cameras fail to read (pcb-playbook docs/release.md).
-    qr = qr_poly(QR_URL, QR_MOD, QR_QUIET)
-    qs = qr.bounds[2] - qr.bounds[0]
-    # no vias under it: a drilled via is a dark dot in the silk and can flip a
-    # module. Back copper is fine: the silk covers it.
-    under = []
-    for t in b.GetTracks():
-        if t.GetClass() == "PCB_VIA":
-            under.append(Point(unP(t.GetPosition())).buffer(VIA_D / 2 + 0.3))
-    under = unary_union(under)
-    region_qr = region.difference(under)
-    spot = None
-    y = 99.0
-    while spot is None and y > 40:
-        for x in [sgn * v / 4 for v in range(0, 180) for sgn in (1, -1)]:
-            sq = box(x - qs / 2, y - qs / 2, x + qs / 2, y + qs / 2)
-            if sq.within(region_qr):
-                spot = (x, y)
-                break
-        y -= 0.25
-    assert spot, "no room for the QR code"
+    region = back_region
     qrg = place_back(qr, *spot)
-    print(f"QR {QR_URL}: {qs:.1f} mm square at {spot}")
-    region = region.difference(box(*qrg.bounds).buffer(1.2))
+    print(f"QR {QR_URL}: {qs:.1f} mm, frames {fs:.1f} mm, at x = +-{spot[0]}, y = {spot[1]}")
+    rnd2 = Rng(1224)
+    frames = []
+    for bx_ in boxes:
+        x0_, y0_, x1_, y1_ = bx_.buffer(-0.2).bounds
+        corners = [(x0_, y0_), (x1_, y0_), (x1_, y1_), (x0_, y1_), (x0_, y0_ + 0.6)]
+        frames.append(sketch(densify(corners, 0.3), rnd2, 0.38, 0.06))
+    # the partner: "Jul" over "2026", hand-written, filling the other frame
+    pcx = -spot[0]
+    jul = text_poly(bd, "Jul", 5.4)
+    yr2 = text_poly(bd, "2026", 3.8)
+    partner = unary_union([place_back(jul, pcx, spot[1] - 2.0), place_back(yr2, pcx, spot[1] + 3.1)])
+    assert partner.within(boxes[1].buffer(-0.8)), "partner text too big for its frame"
+    region = region.difference(unary_union(boxes).buffer(1.2))
 
     hello = text_poly(bd, "God jul", 7.0)
     frm = text_poly(bd, "frå Amanda og Peter", 4.2)
-    year = text_poly(bd, "2026", 3.4)
     art = art_polys()
     ax0, ay0, ax1, ay1 = art.bounds
     art = affinity.translate(art, -(ax0 + ax1) / 2, -(ay0 + ay1) / 2)
@@ -830,8 +796,7 @@ def main():
             y += step
         sys.exit("silk text does not fit")
 
-    yr, y = first_fit(year, 10.0)
-    hel, y = first_fit(hello, y + 1.2)
+    hel, y = first_fit(hello, 12.0)
     y_hel = y
 
     def fit_art(top_y, names_below):
@@ -863,7 +828,7 @@ def main():
         sc, artg, frmg = a
     print(f"drawing scale {sc*1200/25.4:.3f} of the original ({(artg.bounds[2]-artg.bounds[0]):.1f} x "
           f"{(artg.bounds[3]-artg.bounds[1]):.1f} mm)")
-    bd.poly(unary_union([artg, frmg, hel, yr]), pcbnew.B_SilkS)
+    bd.poly(unary_union([artg, frmg, hel, partner, unary_union(frames)]), pcbnew.B_SilkS)
     bd.poly(qrg, pcbnew.B_SilkS)
     # JLC order number goes under the battery holder
     t = pcbnew.PCB_TEXT(b)

@@ -29,13 +29,18 @@ PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md 
 | Clock | 32.768 kHz crystal, Epson FC-135 7 pF (C48615) on TOSC1/TOSC2, the RTC's periodic interrupt once a second |
 | Button | TS-1187A (C318884): set date and hour, lights on/off |
 | Hanging | 3.2 mm hole in a tab at the top |
-| QR code | back, beside the holder: `https://petrepa.com/juletre`, version 2-L (L: version 3-M would not fit beside the drawing), 0.42 mm modules, 12.2 mm with quiet zone. Silk is the light part (modules cut out), so it reads dark-on-light; no vias under it. Decoded with zbarimg from the 3D render, not yet from a printed board |
+| QR code | back, left of the holder, mirrored by a box with "Jul 2026" on the right, both in sketched frames: `https://petrepa.com/juletre`, version 2-L (L: version 3-M would not fit beside the drawing), 0.42 mm modules, 12.2 mm with quiet zone. Silk is the light part (modules cut out), so it reads dark-on-light; no vias under it. Decoded with zbarimg from the 3D render, not yet from a printed board |
 | Programming | three pads in the trunk: VDD, UPDI, GND at 2.54 mm |
 
-The six LED lines run up the tree as a bus of six parallel tracks: the garland. Each
-LED sits just above it. A pad whose line is the bus's nearest track joins it on the
-front; any other pad drops through a via, crosses under the bus on the back, and comes
-up on its own track (30 of 48 pads).
+The LEDs come first: they are spread at random but evenly over the tree
+(best-candidate sampling with a fixed seed, `SEED` in `tools/build.py`), LED 24 alone
+at the top under the star, and the day numbers 1-23 are shuffled over the others.
+Then `tools/router.py`, a small grid router written for this board, connects the six
+lines: on the back wherever it can, with short hops on the front where two nets
+must cross (about 830 mm on the back, 95 mm on the front, 65 vias). It settles
+conflicts the PathFinder way and keeps vias out of the day numbers and the two boxes
+on the back. KiCad's DRC is the judge: 0 errors, 0 warnings, 0 unconnected.
+Freerouting was the first choice but its binary was not allowed to run here.
 
 ## Blinking without software?
 
@@ -92,9 +97,8 @@ A printable copy: [docs/bruksrettleiing.md](docs/bruksrettleiing.md).
 
 The front silk follows the hand-drawn style of the drawing: a sketched line inside the
 outline, a sketched star under the hole and a few baubles, all kept off pads, LEDs and
-the garland. Each LED has its day number in silk beside it. The numbers follow the garland: 1-10
-along the bottom row left to right, 11-17 back right to left, 18-22, then 23 and 24
-at the top under the star.
+vias. Each LED has its day number in silk just above it, so finding today's light is a
+small hunt.
 
 - Battery in: setting starts at once.
   1. Date: LEDs 1..n glow, n = day of December, starting at 24 (the trees are given

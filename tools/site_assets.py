@@ -4,9 +4,9 @@
     python3 tools/site_assets.py
 
 site/img/teikning.svg   the drawing from the back, white, from art/teikning.geojson
-site/img/tre.svg        the tree: sketched outline, the garland, each LED as a warm
-                        dot with its day number, the button and the star, so the page
-                        always matches the board
+site/img/tre.svg        the tree: its outline, each LED as a warm dot with its day
+                        number, the button and the star, so the page always matches
+                        the board
 """
 import json
 import math
@@ -59,13 +59,9 @@ M = 2.0
 T = lambda x, y: ((x - bx0 + M), (y - by0 + M))
 W, H = bx1 - bx0 + 2 * M, by1 - by0 + 2 * M
 
-# garland: the bus centre line, from the same path definition as the board
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
-cl = build.centreline(build.build_path())
-garland = [((build.X0 + a[0], build.Y0 + a[1]), (build.X0 + c[0], build.Y0 + c[1]))
-           for a, c in zip(cl.coords, list(cl.coords)[1:])]
 
 leds, extra = [], {}
 for f in b.GetFootprints():
@@ -86,9 +82,6 @@ svg = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W:.1f} {H:.1f}" r
 oc = " L".join(f"{T(x, y)[0]:.2f} {T(x, y)[1]:.2f}" for x, y in outline.exterior.coords)
 svg.append(f'<path d="M{oc}Z" fill="#1d4a33" stroke="#f4efe2" stroke-width=".55" '
            f'stroke-linejoin="round" stroke-linecap="round"/>')
-gl = "".join(f'M{T(*a)[0]:.2f} {T(*a)[1]:.2f}L{T(*c)[0]:.2f} {T(*c)[1]:.2f}' for a, c in garland)
-svg.append(f'<path d="{gl}" fill="none" stroke="#c9b27a" stroke-opacity=".55" stroke-width="2.2" '
-           f'stroke-linecap="round"/>')
 for n, (x, y) in leds:
     X, Y = T(x, y)
     svg.append(f'<circle class="led" data-day="{n}" cx="{X:.2f}" cy="{Y:.2f}" r="3.2" fill="url(#g)"/>')

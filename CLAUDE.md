@@ -11,8 +11,9 @@ PCB method, KiCad traps and JLCPCB ordering: `~/src/pcb-playbook` (read its AGEN
   - The back silk is decoration (drawing, greeting), not inverted labels.
   - `+`/`-` beside the battery pads are plain silk: they must be readable next to a
     part soldered by hand.
-  - Track dangling ends are trimmed per bus track after its last LED, so the six bus
-    tracks end at different places near the top.
+  - The LED tracks are drawn by `tools/router.py` on a 0.5 mm grid, so they look
+    like an autorouter's, with 45 degree corners cut where the grid allows. Change
+    `SEED` to get another LED layout; the routing follows.
   - BT1 is on the back but not in the JLC files: soldered by hand (Economic assembly
     is one face).
   - `JLCJLCJLCJLC` under the battery holder is where JLC puts its order number.

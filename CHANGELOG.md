@@ -11,3 +11,6 @@
   on the back (version 2-L); bottom-row LEDs moved left to leave a via-free spot for it.
 - Front silk in the drawing's hand-drawn style: sketched outline, star, baubles.
 - Instructions page in site/, pictures generated from the board.
+- LEDs placed at random (evenly spread), day numbers shuffled, 24 alone at the top;
+  the garland bus is gone and tools/router.py routes the lines, mostly on the back.
+- QR code mirrored by a "Jul 2026" box, both in sketched frames beside the holder.
