@@ -5,3 +5,5 @@
 - First design: tree outline 91 x 99 mm with hanging tab, 24 warm-white LEDs on a
   six-track garland bus, ATtiny414 charlieplexing, CR2032 holder on the back, button,
   UPDI pads, greeting and drawing on the back silk.
+- Advent calendar: 32.768 kHz crystal on TOSC1/TOSC2 so the tree knows date and
+  hour (set with the button); lit 06-10 and 15-23.

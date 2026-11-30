@@ -178,6 +178,7 @@ FP = {
     "R": (f"{KLIB}/Resistor_SMD.pretty", "R_0603_1608Metric", "3d/R_0603_1608Metric.step"),
     "C": (f"{KLIB}/Capacitor_SMD.pretty", "C_0603_1608Metric", "3d/C_0603_1608Metric.step"),
     "U": (f"{KLIB}/Package_SO.pretty", "SOIC-14_3.9x8.7mm_P1.27mm", "3d/SOIC-14_3.9x8.7mm_P1.27mm.step"),
+    "Y": (f"{KLIB}/Crystal.pretty", "Crystal_SMD_3215-2Pin_3.2x1.5mm", "3d/Crystal_SMD_3215-2Pin_3.2x1.5mm.step"),
     "SW": (f"{KLIB}/Button_Switch_SMD.pretty", "SW_Push_1P1T_XKB_TS-1187A", "3d/SW_TS-1187A.wrl"),
     "BT": (PLIB, "BatteryHolder_QJ_BS-6_CR2032", "3d/BS-6_CR2032.wrl"),
     "TP": (f"{KLIB}/TestPoint.pretty", "TestPoint_Pad_D1.5mm", None),
@@ -191,6 +192,9 @@ PART = {
     "C": ("100n", "CC0603KRX7R9BB104", "C14663"),
     "U": ("ATtiny414", "ATTINY414-SSNR", "C189365"),
     "SW": ("TS-1187A-B-A-B", "TS-1187A-B-A-B", "C318884"),
+    # Epson FC-135, 7 pF, ESR 70 k max: inside the ATtiny's 80 k at CL 7.5 pF
+    # (DS40001912A table 34-16). The 12.5 pF basic part (C32346, 70 k) is not: 40 k max.
+    "Y": ("32.768kHz 7pF", "Q13FC13500002", "C48615"),
     "BT": ("CR2032-BS-6-1", "CR2032-BS-6-1", "C70377"),
 }
 
@@ -533,7 +537,8 @@ def main():
     # ---------------- trunk: MCU, resistors, button, programming pads
     UX, UY = 0.0, 91.0
     bd.fp("U", "U1", UX, UY, nets={"1": "VDD", "14": "GND", "2": "PA4", "3": "PA5", "4": "PA6",
-                                    "11": "PA1", "12": "PA2", "13": "PA3", "10": "UPDI", "8": "BTN"})
+                                    "11": "PA1", "12": "PA2", "13": "PA3", "10": "UPDI", "8": "BTN",
+                                    "6": "TOSC1", "7": "TOSC2"})
     pin = lambda n: bd.pad("U1", n)
     # resistors: pad 1 on the MCU side
     RPOS = {"PA4": (-5.4, 180), "PA5": (-8.4, 180), "PA6": (-5.4, 180),
@@ -559,6 +564,20 @@ def main():
         bd.track([pin(RPIN[ln]), bd.pad(r, "1")], ln)
         p2 = bd.pad(r, "2")
         bd.track(chamfer([p2, (xr, p2[1]), (xr, yh), (bx[ln], yh), (bx[ln], top)]), "L_" + ln)
+
+    # 32.768 kHz crystal on TOSC1 (PB3, pin 6) and TOSC2 (PB2, pin 7), right beside
+    # the pins. Footprint = Epson's recommended land (FC-135 sheet: 1.0 x 1.8 pads,
+    # 2.5 mm apart); nothing routed between the pads. No load capacitors: the pins'
+    # own 5.5 pF each (table 34-16) plus stray give about 4 pF against the crystal's
+    # 7 pF, so it runs fast by roughly 100 ppm (inferred). Firmware corrects that.
+    bd.fp("Y", "Y1", -6.6, 94.2, nets={"1": "TOSC2", "2": "TOSC1"})
+    y_r, y_l = bd.pad("Y1", "1"), bd.pad("Y1", "2")
+    assert y_r[0] > y_l[0], "crystal pad 1 should face the MCU"
+    p6, p7 = pin("6"), pin("7")
+    bd.track([p7, (y_r[0], p7[1])], "TOSC2")
+    yt = 92.7
+    bd.track([p6, (-4.1, p6[1]), (-4.1 - (p6[1] - yt), yt), (y_l[0] + (y_l[1] - 0.65 - yt), yt),
+              (y_l[0], y_l[1] - 0.65), y_l], "TOSC1")
 
     # decoupling across pins 1 and 14
     bd.fp("C", "C1", 0, 85.6, nets={"1": "VDD", "2": "GND"})

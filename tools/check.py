@@ -18,7 +18,9 @@ b = pcbnew.LoadBoard(os.path.join(ROOT, "juletre.kicad_pcb"))
 U1 = {  # pin: net (datasheet name in the comment)
     "1": "VDD",     # VDD
     "2": "PA4", "3": "PA5", "4": "PA6",
-    "5": "", "6": "", "7": "",          # PA7, PB3, PB2 unused
+    "5": "",        # PA7 unused
+    "6": "TOSC1",   # TOSC1/PB3
+    "7": "TOSC2",   # TOSC2/PB2
     "8": "BTN",     # PB1
     "9": "",        # PB0 unused
     "10": "UPDI",   # PA0/RESET/UPDI
@@ -63,11 +65,12 @@ check(nets["BT1"] == {"1": "VDD", "2": "GND"}, "BT1 pad 1 (+) VDD, pad 2 (-) GND
 check(fps["BT1"].IsFlipped(), "BT1 on the back")
 check(all(not fps[r].IsFlipped() for r in fps if r != "BT1"), "everything else on the front")
 check(set(nets["SW1"].values()) == {"BTN", "GND"}, "SW1 between BTN and GND")
+check(sorted(nets["Y1"].values()) == ["TOSC1", "TOSC2"], "Y1 across TOSC1/TOSC2")
 check([nets[t]["1"] for t in ("TP1", "TP2", "TP3")] == ["VDD", "UPDI", "GND"], "programming pads VDD, UPDI, GND")
 
 # LCSC field on every assembled part
 for r, f in fps.items():
-    if r.startswith(("D", "R", "C", "U", "SW", "BT")):
+    if r.startswith(("D", "R", "C", "U", "SW", "BT", "Y")):
         check(bool(f.GetFieldText("LCSC")) if f.HasField("LCSC") else False, f"{r} has an LCSC number")
 
 sys.exit(1 if fails else 0)

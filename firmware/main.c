@@ -1,22 +1,27 @@
 /*
- * Juletre: 24 warm-white LEDs, charlieplexed on PA1..PA6 of an ATtiny414.
+ * Juletre: an advent tree. 24 warm-white LEDs, charlieplexed on PA1..PA6 of an
+ * ATtiny414, a 32.768 kHz crystal for the clock, one button.
+ *
+ * Calendar: on 1 December LED 1 is lit, on the 8th LEDs 1-8, and so on. The newest
+ * one twinkles, the others glow. From 25 December all 24 glow and twinkle.
+ * Lit 06:00-10:00 and 15:00-23:00, dark otherwise.
+ *
+ * Setting (battery in, or the button held for 2 s):
+ *   1. Date: the lit LEDs count the day of December. Press to add one (24 wraps
+ *      to 1). Leave it for 5 s.
+ *   2. Hour: the lit LEDs blink and count the hour. Press to add one (24 = midnight).
+ *      Leave it for 5 s: the clock starts at that hour, 00 minutes.
+ * A short press otherwise turns the lights on or off until the next scheduled
+ * change.
  *
  * Display: one LED at a time. TCA0 overflows 2400 times a second; each overflow
  * moves to the next LED, switches it on and sets CMP0 to switch it off after
- * level[i] ticks. So every LED gets a 1/24 slot at 100 Hz, and its brightness is
- * the part of that slot it is on. At most one LED is ever on: the battery sees
- * the current of one LED times the average level, never more.
+ * level[i] ticks, so every LED gets a 1/24 slot at 100 Hz. At most one LED is ever
+ * on. Clock: the RTC's periodic interrupt from the crystal, once a second, which
+ * keeps running in power-down (DS40001912A table 11-2) at about 0.7 uA.
  *
- * Animation: every LED glows at a low base level, and now and then one sparkles
- * up and fades back, like tree lights.
- *
- * Power: the button toggles on/off. When switched on it runs ON_HOURS, sleeps
- * OFF_HOURS, and repeats, like shop-bought ornaments with a 6 h timer. Off is
- * power-down with only the RTC running (datasheet DS40001912A table 34-5: about
- * 0.7 uA). The day drifts with the internal 32 kHz oscillator; pressing the
- * button twice at the wanted time restarts the cycle.
- *
- * Clock: OSC20M / 16 = 1.25 MHz (or 1 MHz if the fuse selects 16 MHz).
+ * CPU clock: OSC20M / 16 = 1.25 MHz (1 MHz if the fuse selects 16 MHz; only the
+ * debounce delays care).
  */
 #include <avr/interrupt.h>
 #include <avr/io.h>
@@ -26,19 +31,27 @@
 
 #include "leds.h"
 
-#define ON_HOURS 6
-#define OFF_HOURS 18
-#define PIT_SECONDS 8                 /* RTC PIT period, see rtc_init */
-#define TICKS_PER_HOUR (3600 / PIT_SECONDS)
+/* Lit windows, in hours [from, to). */
+static const uint8_t windows[][2] = {{6, 10}, {15, 23}};
+#define N_WINDOWS (sizeof windows / sizeof windows[0])
+
+/* Crystal correction in ppm, positive when the clock runs fast. Without load
+ * capacitors it is expected to run fast by about 100 ppm (inferred, 9 s a day):
+ * measure over a few days at bring-up and set this. */
+#ifndef XTAL_PPM
+#define XTAL_PPM 0
+#endif
 
 #define SLOT_TICKS 520                /* 1.25 MHz / 2400 slots per second */
 #define MAX_ON (SLOT_TICKS - 40)      /* leave time for the overflow ISR */
 
-/* Brightness, 0..255 before gamma. BASE sets the steady glow and so the battery
- * life; SPARK is the peak of a twinkle. Tune at bring-up. */
+/* Brightness, 0..255 before gamma. BASE is the steady glow and sets battery life,
+ * SPARK the peak of a twinkle. Tune at bring-up. */
 #define BASE 100                      /* about 15 % of a slot after gamma */
 #define SPARK 255
-#define SPARK_CHANCE 6                /* per 20 ms step, out of 256 */
+#define NEW_CHANCE 10                 /* newest LED, per 20 ms step, of 256 */
+#define ALL_CHANCE 6                  /* after the 24th, one random LED */
+#define SET_LEVEL 140                 /* LEDs while setting */
 
 /* Supply compensation. The LED drops about VF_CV centivolts, so its current is
  * roughly (VDD - VF) / R: a fresh 3.0 V cell gives about twice the current of a
@@ -49,16 +62,23 @@
 #define COMP_MAX (3 * 256)
 
 #define LINES_MASK (PIN1_bm | PIN2_bm | PIN3_bm | PIN4_bm | PIN5_bm | PIN6_bm)
+#define LONG_PRESS 200                /* t10 units: 2 s */
+#define SET_TIMEOUT 500               /* 5 s */
 
 static volatile uint16_t level[N_LEDS];  /* on-time in TCA ticks */
 static volatile uint8_t slot;
-static volatile uint8_t frames;          /* counts 100 Hz frames */
-static volatile uint16_t hours_ticks;    /* PIT ticks in the current phase */
-static volatile uint8_t button_event;
+static volatile uint8_t frames;          /* 100 Hz while the display runs */
+static volatile uint16_t t10;            /* 10 ms units, coarse (1 s) when dark */
+static volatile uint8_t display_on;
 
-static uint8_t glow[N_LEDS];             /* animation level 0..255 */
-static uint16_t comp = 256;              /* supply compensation, Q8 */
+/* Clock: day of December (0 = not set, 25 = after the 24th) and seconds of day. */
+static volatile uint8_t day;
+static volatile uint32_t sod;
+
+static uint8_t glow[N_LEDS];
+static uint16_t comp = 256;
 static uint16_t rng = 0xACE1;
+static int8_t override;                  /* +1 forced on, -1 forced off, 0 none */
 
 static uint8_t rand8(void)
 {
@@ -68,12 +88,12 @@ static uint8_t rand8(void)
     return (uint8_t)rng;
 }
 
-/* Rough perceptual curve: level^2, scaled to the slot. */
-static uint16_t to_ticks(uint8_t v)
+static uint8_t button_down(void)
 {
-    uint32_t t = (uint32_t)v * v * MAX_ON / (255UL * 255UL);
-    return (uint16_t)t;
+    return !(PORTB.IN & PIN1_bm);
 }
+
+/* ---------------------------------------------------------------- interrupts */
 
 ISR(TCA0_OVF_vect)
 {
@@ -83,6 +103,7 @@ ISR(TCA0_OVF_vect)
     if (i >= N_LEDS) {
         i = 0;
         frames++;
+        t10++;
     }
     slot = i;
     uint16_t t = level[i];
@@ -113,41 +134,33 @@ ISR(TCA0_CMP0_vect)
 
 ISR(RTC_PIT_vect)
 {
-    hours_ticks++;
+    static uint32_t corr;
+    uint8_t step = 1;
+#if XTAL_PPM != 0
+    if (++corr >= 1000000UL / (XTAL_PPM > 0 ? XTAL_PPM : -XTAL_PPM)) {
+        corr = 0;
+        step = XTAL_PPM > 0 ? 0 : 2;    /* drop or add one second */
+    }
+#else
+    (void)corr;
+#endif
+    sod += step;
+    if (sod >= 86400UL) {
+        sod -= 86400UL;
+        if (day && day < 25)
+            day++;
+    }
+    if (!display_on)
+        t10 += 100;
     RTC.PITINTFLAGS = RTC_PI_bm;
 }
 
 ISR(PORTB_PORT_vect)
 {
-    if (!(PORTB.IN & PIN1_bm))
-        button_event = 1;               /* pressed: line pulled to GND */
-    PORTB.INTFLAGS = PIN1_bm;
+    PORTB.INTFLAGS = PIN1_bm;           /* only here to wake the CPU */
 }
 
-static void display_start(void)
-{
-    TCA0.SINGLE.PER = SLOT_TICKS - 1;
-    TCA0.SINGLE.CNT = 0;
-    TCA0.SINGLE.INTCTRL = TCA_SINGLE_OVF_bm;
-    TCA0.SINGLE.CTRLA = TCA_SINGLE_CLKSEL_DIV1_gc | TCA_SINGLE_ENABLE_bm;
-}
-
-static void display_stop(void)
-{
-    TCA0.SINGLE.CTRLA = 0;
-    TCA0.SINGLE.INTCTRL = 0;
-    PORTA.DIRCLR = LINES_MASK;
-    PORTA.OUTCLR = LINES_MASK;
-}
-
-static void rtc_init(void)
-{
-    while (RTC.STATUS || RTC.PITSTATUS)
-        ;
-    RTC.CLKSEL = RTC_CLKSEL_INT1K_gc;   /* 1.024 kHz from OSCULP32K */
-    RTC.PITINTCTRL = RTC_PI_bm;
-    RTC.PITCTRLA = RTC_PERIOD_CYC8192_gc | RTC_PITEN_bm;   /* 8 s */
-}
+/* ---------------------------------------------------------------- hardware */
 
 static void pins_init(void)
 {
@@ -160,34 +173,63 @@ static void pins_init(void)
     PORTA.PIN4CTRL = PORT_ISC_INPUT_DISABLE_gc;
     PORTA.PIN5CTRL = PORT_ISC_INPUT_DISABLE_gc;
     PORTA.PIN6CTRL = PORT_ISC_INPUT_DISABLE_gc;
-    /* Unused pins: pull-ups, so they do not float. */
-    PORTA.PIN7CTRL = PORT_PULLUPEN_bm;
-    PORTB.PIN0CTRL = PORT_PULLUPEN_bm;
-    PORTB.PIN2CTRL = PORT_PULLUPEN_bm;
-    PORTB.PIN3CTRL = PORT_PULLUPEN_bm;
+    PORTA.PIN7CTRL = PORT_PULLUPEN_bm;  /* unused */
+    PORTB.PIN0CTRL = PORT_PULLUPEN_bm;  /* unused */
+    /* PB2/PB3 carry the crystal: left alone. */
     /* Button on PB1 to GND. BOTHEDGES wakes from power-down on any pin
      * (DS40001912A, PORT, "will wake system" table). */
     PORTB.DIRCLR = PIN1_bm;
     PORTB.PIN1CTRL = PORT_PULLUPEN_bm | PORT_ISC_BOTHEDGES_gc;
 }
 
-/* Wait about n frames (10 ms each) while the display runs. */
-static void wait_frames(uint8_t n)
+static void clock_init(void)
 {
-    uint8_t f0 = frames;
-    set_sleep_mode(SLEEP_MODE_IDLE);
-    while ((uint8_t)(frames - f0) < n)
-        sleep_mode();
+    _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, CLKCTRL_PDIV_16X_gc | CLKCTRL_PEN_bm);
+    _PROTECTED_WRITE(CLKCTRL.XOSC32KCTRLA, CLKCTRL_CSUT_64K_gc | CLKCTRL_ENABLE_bm);
+    while (RTC.STATUS || RTC.PITSTATUS)
+        ;
+    RTC.CLKSEL = RTC_CLKSEL_TOSC32K_gc;
+    RTC.PITINTCTRL = RTC_PI_bm;
+    RTC.PITCTRLA = RTC_PERIOD_CYC32768_gc | RTC_PITEN_bm;   /* 1 s */
 }
 
-/* Sleep in power-down until the button, or the timer if ticks is not 0. */
-static uint8_t sleep_until(uint16_t ticks)
+static void display_start(void)
 {
-    display_stop();
-    set_sleep_mode(SLEEP_MODE_PWR_DOWN);
-    while (!button_event && (ticks == 0 || hours_ticks < ticks))
+    if (display_on)
+        return;
+    display_on = 1;
+    TCA0.SINGLE.PER = SLOT_TICKS - 1;
+    TCA0.SINGLE.CNT = 0;
+    TCA0.SINGLE.INTCTRL = TCA_SINGLE_OVF_bm;
+    TCA0.SINGLE.CTRLA = TCA_SINGLE_CLKSEL_DIV1_gc | TCA_SINGLE_ENABLE_bm;
+}
+
+static void display_stop(void)
+{
+    TCA0.SINGLE.CTRLA = 0;
+    TCA0.SINGLE.INTCTRL = 0;
+    PORTA.DIRCLR = LINES_MASK;
+    PORTA.OUTCLR = LINES_MASK;
+    for (uint8_t i = 0; i < N_LEDS; i++) {
+        glow[i] = 0;
+        level[i] = 0;
+    }
+    display_on = 0;
+}
+
+/* One 20 ms step with the display on (idle), or one sleep in power-down until
+ * the next second or the button when it is off. */
+static void pause(void)
+{
+    if (display_on) {
+        uint8_t f0 = frames;
+        set_sleep_mode(SLEEP_MODE_IDLE);
+        while ((uint8_t)(frames - f0) < 2)
+            sleep_mode();
+    } else {
+        set_sleep_mode(SLEEP_MODE_PWR_DOWN);
         sleep_mode();
-    return button_event;
+    }
 }
 
 /* VDD in centivolts: measure the 1.1 V reference against VDD. */
@@ -219,20 +261,12 @@ static void update_comp(void)
         comp = COMP_MAX;
 }
 
-static void animate(void)
+/* Rough perceptual curve: level^2, scaled to the slot, then compensated. */
+static void show(void)
 {
     for (uint8_t i = 0; i < N_LEDS; i++) {
-        uint8_t g = glow[i];
-        if (g > BASE)
-            g -= (g - BASE) / 12 + 1;   /* sparkle fades back to the glow */
-        else if (g < BASE)
-            g++;                        /* fade in after power-on */
-        glow[i] = g;
-    }
-    if (rand8() < SPARK_CHANCE)
-        glow[rand8() % N_LEDS] = SPARK;
-    for (uint8_t i = 0; i < N_LEDS; i++) {
-        uint32_t t = (uint32_t)to_ticks(glow[i]) * comp >> 8;
+        uint32_t t = (uint32_t)glow[i] * glow[i] * MAX_ON / (255UL * 255UL);
+        t = t * comp >> 8;
         if (t > MAX_ON)
             t = MAX_ON;
         cli();
@@ -241,64 +275,141 @@ static void animate(void)
     }
 }
 
-/* Run the lights until the button or the end of the on-phase. */
-static uint8_t run_lights(uint16_t ticks)
+/* ---------------------------------------------------------------- behaviour */
+
+static uint8_t scheduled_on(void)
 {
-    uint16_t n = 0;
-    update_comp();
-    display_start();
-    while (!button_event && hours_ticks < ticks) {
-        animate();
-        wait_frames(2);
-        if (++n == 3000) {              /* once a minute */
-            n = 0;
-            update_comp();
-        }
-    }
-    display_stop();
-    for (uint8_t i = 0; i < N_LEDS; i++) {
-        glow[i] = 0;
-        level[i] = 0;
-    }
-    return button_event;
+    uint8_t h = (uint8_t)(sod / 3600UL);
+    for (uint8_t w = 0; w < N_WINDOWS; w++)
+        if (h >= windows[w][0] && h < windows[w][1])
+            return 1;
+    return 0;
 }
 
-static void debounce(void)
+/* One animation step: LEDs 1..n glow, the newest twinkles; after the 24th all
+ * twinkle at random. */
+static void animate(void)
 {
-    /* Wait out the bounce, then for the release (power-down, woken by the
-     * release edge), then the release bounce. */
+    uint8_t d = day;
+    uint8_t n = d > N_LEDS ? N_LEDS : d;
+    for (uint8_t i = 0; i < N_LEDS; i++) {
+        uint8_t target = i < n ? BASE : 0;
+        uint8_t g = glow[i];
+        if (g > target)
+            g -= (g - target) / 12 + 1;
+        else if (g < target)
+            g++;
+        glow[i] = g;
+    }
+    if (d <= N_LEDS) {
+        if (n && rand8() < NEW_CHANCE)
+            glow[n - 1] = SPARK;
+    } else if (rand8() < ALL_CHANCE) {
+        glow[rand8() % N_LEDS] = SPARK;
+    }
+    show();
+}
+
+/* Light LEDs 1..n at the setting level, blinking if asked. */
+static void show_count(uint8_t n, uint8_t blink)
+{
+    uint8_t on = !blink || (frames & 0x20);
+    for (uint8_t i = 0; i < N_LEDS; i++)
+        glow[i] = (on && i < n) ? SET_LEVEL : 0;
+    show();
+}
+
+/* Wait for a release, ignoring bounce. */
+static void wait_release(void)
+{
+    _delay_ms(30);
+    while (button_down())
+        pause();
+    _delay_ms(30);
+}
+
+/* Count presses from start (1..24, wrapping) until SET_TIMEOUT without one. */
+static uint8_t ask_count(uint8_t n, uint8_t blink)
+{
+    uint16_t last = t10;
+    while ((uint16_t)(t10 - last) < SET_TIMEOUT) {
+        show_count(n, blink);
+        pause();
+        if (button_down()) {
+            n = n % N_LEDS + 1;
+            wait_release();
+            last = t10;
+        }
+    }
+    return n;
+}
+
+static void set_clock(void)
+{
+    update_comp();
+    display_start();
+    uint8_t d = ask_count(day >= 1 && day <= N_LEDS ? day : 1, 0);
+    uint8_t h0 = day ? (uint8_t)(sod / 3600UL) : 12;   /* first time: start at 12 */
+    uint8_t h = ask_count(h0 ? h0 : 24, 1);
+    cli();
+    day = d;
+    sod = (uint32_t)(h % 24) * 3600UL;
+    sei();
+    override = 0;
+    for (uint8_t k = 0; k < 100; k++) {  /* 2 s of all LEDs twinkling: done */
+        for (uint8_t i = 0; i < N_LEDS; i++)
+            glow[i] = rand8() & 0x80 ? SPARK : 60;
+        show();
+        pause();
+    }
     display_stop();
-    _delay_ms(30);
-    set_sleep_mode(SLEEP_MODE_PWR_DOWN);
-    while (!(PORTB.IN & PIN1_bm))
-        sleep_mode();
-    _delay_ms(30);
-    button_event = 0;
 }
 
 int main(void)
 {
-    _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, CLKCTRL_PDIV_16X_gc | CLKCTRL_PEN_bm);
+    clock_init();
     pins_init();
-    rtc_init();
     sei();
 
-    /* Battery in: a few seconds of light to show it works, then off. */
-    hours_ticks = 0;
-    run_lights(1);
+    set_clock();                        /* battery just went in */
+
+    uint8_t last_sched = scheduled_on();
+    uint16_t minute = 0;
     for (;;) {
-        button_event = 0;
-        sleep_until(0);                 /* off until pressed */
-        debounce();
-        /* On: ON_HOURS lit, OFF_HOURS dark, repeated, until the button. */
-        for (;;) {
-            hours_ticks = 0;
-            if (run_lights((uint16_t)ON_HOURS * TICKS_PER_HOUR))
-                break;
-            hours_ticks = 0;
-            if (sleep_until((uint16_t)OFF_HOURS * TICKS_PER_HOUR))
-                break;
+        uint8_t sched = scheduled_on();
+        if (sched != last_sched) {
+            override = 0;               /* a scheduled change ends any override */
+            last_sched = sched;
         }
-        debounce();
+        uint8_t lit = override ? override > 0 : sched;
+        if (lit && !display_on) {
+            update_comp();
+            display_start();
+        } else if (!lit && display_on) {
+            display_stop();
+        }
+        if (display_on) {
+            animate();
+            if (++minute >= 3000) {     /* once a minute */
+                minute = 0;
+                update_comp();
+            }
+        }
+        pause();
+
+        if (button_down()) {
+            _delay_ms(30);
+            uint16_t t0 = t10;
+            while (button_down() && (uint16_t)(t10 - t0) < LONG_PRESS)
+                pause();
+            if (button_down()) {        /* held 2 s: set the clock */
+                display_stop();
+                wait_release();
+                set_clock();
+            } else {
+                wait_release();
+                override = lit ? -1 : 1;
+            }
+        }
     }
 }
