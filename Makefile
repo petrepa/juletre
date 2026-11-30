@@ -2,7 +2,7 @@
 PCB := juletre.kicad_pcb
 OUT := out
 
-.PHONY: all board check fab render firmware clean
+.PHONY: all board check fab render site firmware clean
 
 all: check
 
@@ -27,6 +27,9 @@ render: board
 	kicad-cli pcb render --side top --quality high --background opaque -w 1200 -h 1300 --zoom 0.92 -o docs/render/front.png $(PCB)
 	kicad-cli pcb render --side bottom --quality high --background opaque -w 1200 -h 1300 --zoom 0.92 -o docs/render/back.png $(PCB)
 	python3 tools/lit_preview.py
+
+site: board
+	python3 tools/site_assets.py
 
 firmware:
 	$(MAKE) -C firmware

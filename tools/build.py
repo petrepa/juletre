@@ -312,6 +312,54 @@ class Board:
             self.b.Add(s)
 
 
+def frange(a, b, step):
+    out, v = [], a
+    while v < b:
+        out.append(v)
+        v += step
+    return out
+
+
+class Rng:
+    """Small deterministic generator, so a rebuild draws the same lines."""
+    def __init__(self, seed):
+        self.s = seed & 0xFFFFFFFF or 1
+
+    def rand(self):
+        self.s = (1103515245 * self.s + 12345) & 0x7FFFFFFF
+        return self.s / 0x7FFFFFFF
+
+    def randint(self, a, b):
+        return a + int(self.rand() * (b - a + 1))
+
+
+def densify(pts, step):
+    out = [pts[0]]
+    for a, c in zip(pts, pts[1:]):
+        n = max(1, int(math.dist(a, c) / step))
+        out += [(a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n) for k in range(1, n + 1)]
+    return out
+
+
+def sketch(pts, rnd, width, wobble):
+    """A marker stroke: the polyline nudged sideways by a slow random wobble, its
+    width swelling a little along the way, round ends."""
+    ph1, ph2 = rnd.rand() * 6.28, rnd.rand() * 6.28
+    out = []
+    for k, (x, y) in enumerate(pts):
+        a = pts[max(k - 1, 0)]
+        c = pts[min(k + 1, len(pts) - 1)]
+        d = unit((c[0] - a[0], c[1] - a[1])) if a != c else (1.0, 0.0)
+        n = lnorm(d)
+        o = wobble * (math.sin(k * 0.21 + ph1) + 0.6 * math.sin(k * 0.53 + ph2))
+        out.append(add((x, y), n, o))
+    parts = []
+    for k in range(len(out) - 1):
+        w = width * (0.85 + 0.3 * (0.5 + 0.5 * math.sin(k * 0.17 + ph2)))
+        parts.append(LineString([out[k], out[k + 1]]).buffer(w / 2, 8, cap_style=1))
+    return unary_union(parts)
+
+
 def chamfer(pts, c=0.5):
     """Replace 90 degree corners of an orthogonal/45 polyline with 45 degree cuts."""
     out = [pts[0]]
@@ -369,17 +417,18 @@ def text_poly(board, text, size, font="Caveat", bold=False):
     return affinity.translate(g, -(g.bounds[0] + g.bounds[2]) / 2, -cy)
 
 
-QR_URL = "https://petrepa.com/jul"   # instructions page, in petrepa.github.io
+QR_URL = "https://petrepa.com/juletre"   # GitHub Pages of this repo, once it is public
 QR_MOD = 0.42                        # module size, mm
 QR_QUIET = 2                          # quiet zone, modules (silk)
+QR_ECC = "L"     # version 2 (25 x 25) holds the URL only at L; M needs version 3, too big here
 
 
 def qr_poly(text, mod, quiet):
     """QR code as a silk square with the dark modules cut out, centred on 0,0.
 
-    Matrix from qrencode (apt package qrencode), error correction M."""
+    Matrix from qrencode (apt package qrencode), error correction QR_ECC."""
     import subprocess
-    rows = subprocess.run(["qrencode", "-l", "M", "-m", "0", "-t", "ASCII", text],
+    rows = subprocess.run(["qrencode", "-l", QR_ECC, "-m", "0", "-t", "ASCII", text],
                           capture_output=True, text=True, check=True).stdout.splitlines()
     rows = [r[::2] for r in rows if r]
     n = len(rows)
@@ -678,12 +727,55 @@ def main():
         labels.append(g)
     bd.poly(unary_union(labels), pcbnew.F_SilkS)
 
-    # a star on the front, between the hole and the top row
-    star = Polygon([(math.sin(math.radians(36 * i)) * (1.7 if i % 2 == 0 else 0.75),
-                     10.4 - math.cos(math.radians(36 * i)) * (1.7 if i % 2 == 0 else 0.75)) for i in range(10)])
-    assert star.within(outline.buffer(-0.6)) and not star.intersects(unary_union(led_keepouts))
-    assert not star.buffer(0.3).intersects(unary_union(labels)), "star touches a day number"
-    bd.poly(star, pcbnew.F_SilkS)
+    # Front decoration, in the hand-drawn marker style of the drawing on the back:
+    # a sketched line inside the outline, a sketched star at the top and a few
+    # baubles. Kept off pads, LEDs, day numbers and the garland.
+    keep = unary_union([pad_ko, unary_union(led_keepouts).buffer(0.2),
+                        unary_union(labels).buffer(0.45), Point(TAB_C).buffer(TAB_R + 0.3)])
+    deco = []
+
+    # sketched outline: broken strokes 1.4 mm inside the edge, above the trunk
+    ring = outline.buffer(-1.4, 16).exterior
+    pts = [ring.interpolate(d) for d in frange(0, ring.length, 0.4)]
+    pts = [(p.x, p.y) for p in pts]
+    rnd = Rng(2026)
+    i = 0
+    while i < len(pts) - 3:
+        n = rnd.randint(18, 60)          # stroke length in 0.4 mm steps
+        seg = pts[i:i + n]
+        i += n + rnd.randint(2, 4)       # gap
+        seg = [q for q in seg if 15.0 < q[1] < 81.0]   # not round the star or the trunk
+        if len(seg) > 3:
+            deco.append(sketch(seg, rnd, 0.35, 0.08))
+
+    # sketched star, drawn in one stroke that overshoots where it closes
+    sc, sy = 1.45, 10.0
+    star_pts = [(math.sin(math.radians(144 * k)) * sc, sy - math.cos(math.radians(144 * k)) * sc)
+                for k in range(6)]
+    star_pts.append(add(star_pts[-1], unit((star_pts[1][0] - star_pts[0][0], star_pts[1][1] - star_pts[0][1])), 0.5))
+    star = sketch(densify(star_pts, 0.3), rnd, 0.35, 0.05)
+    assert not star.intersects(keep), "star touches something"
+    deco.append(star)
+
+    # baubles: a circle, a cap and a hook, in empty spots away from the garland
+    avoid = unary_union([keep, band.buffer(0.8), star.buffer(1.0)])
+    free = outline.buffer(-4.0).difference(avoid)
+    spots = []
+    for y in frange(16, 78, 0.5):
+        for x in frange(-40, 40, 0.5):
+            if free.contains(Point(x, y).buffer(2.3)) and all(math.dist((x, y), o) > 13 for o in spots):
+                spots.append((x, y))
+    for (x, y) in spots[:9]:
+        r = 1.3
+        circ = [(x + r * math.cos(t), y + 0.4 + r * math.sin(t)) for t in frange(-1.2, 2 * math.pi - 1.0, 0.25)]
+        deco.append(sketch(circ, rnd, 0.3, 0.04))
+        deco.append(LineString([(x - 0.45, y - 1.05), (x + 0.45, y - 1.05)]).buffer(0.2, cap_style=1))
+        deco.append(LineString([(x, y - 1.25), (x + 0.25, y - 1.75), (x - 0.1, y - 2.05)]).buffer(0.12, cap_style=1))
+        deco.append(LineString([(x + 0.55, y + 0.0), (x + 0.75, y + 0.45)]).buffer(0.13, cap_style=1))  # shine
+    print(f"front decoration: {len(spots[:9])} baubles")
+    d = unary_union(deco).difference(keep)
+    assert d.within(outline.buffer(-0.6)), "decoration too close to the edge"
+    bd.poly(d, pcbnew.F_SilkS)
 
     # ---------------- back silkscreen: greeting, drawing, keep-out of the holder
     def place_back(g, cx, cy):

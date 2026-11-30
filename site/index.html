@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juletreet: slik verkar det</title>
+<meta name="description" content="Bruksrettleiing for det lysande juletreet: knappen, dato og klokkeslett, batteri.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<style>
+  @font-face { font-family: "Caveat"; src: url("fonts/Caveat.ttf") format("truetype"); font-display: swap; }
+  :root {
+    --bg: #0f2a1d; --board: #1d4a33; --ink: #f4efe2; --muted: #b9c4b5; --warm: #ffb347; --glow: #ffe2a8;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; color: var(--ink); background: var(--bg);
+    font: 18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
+  .hand { font-family: "Caveat", cursive; font-weight: 500; }
+
+  /* hero: the drawing, like the back of the board */
+  header { text-align: center; padding: 1rem 0 .5rem; }
+  header .teikning { width: min(78%, 22rem); color: var(--ink); display: block; margin: .5rem auto 0; }
+  header h1 { font-family: "Caveat", cursive; font-size: 3.6rem; line-height: 1; margin: .4rem 0 0; }
+  header p { font-family: "Caveat", cursive; font-size: 1.7rem; margin: .1rem 0 0; color: var(--muted); }
+
+  /* hand-drawn boxes and underlines */
+  section {
+    margin: 2rem 0; padding: 1.1rem 1.3rem 1.2rem;
+    border: 2.5px solid var(--ink);
+    border-radius: 255px 18px 225px 18px / 18px 225px 18px 255px;
+    background: rgba(29, 74, 51, .45);
+  }
+  section:nth-of-type(even) { border-radius: 18px 225px 18px 255px / 255px 18px 225px 18px; }
+  h2 {
+    font-family: "Caveat", cursive; font-size: 2.2rem; line-height: 1.1; margin: 0 0 .6rem;
+    display: inline-block; position: relative;
+  }
+  h2::after {
+    content: ""; position: absolute; left: -.2rem; right: -.4rem; bottom: -.25rem; height: .5rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 20 2, 35 9, 55 5 S 85 3, 99 6' fill='none' stroke='%23ffb347' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+  }
+  p { margin: .4rem 0; }
+  b { color: #fff; }
+  .muted { color: var(--muted); font-size: .92rem; }
+
+  /* lists with drawn circles */
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: .6rem 0; }
+  ol.steps li { counter-increment: s; position: relative; padding-left: 2.6rem; margin: .9rem 0; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: -.2rem; width: 1.9rem; height: 1.9rem;
+    font-family: "Caveat", cursive; font-size: 1.5rem; line-height: 1.9rem; text-align: center;
+    border: 2px solid var(--warm); color: var(--warm);
+    border-radius: 55% 45% 50% 50% / 50% 55% 45% 50%;
+  }
+  ul.plain { padding-left: 1.2rem; margin: .4rem 0; }
+  ul.plain li { margin: .45rem 0; }
+  ul.plain li::marker { content: "★  "; color: var(--warm); }
+
+  /* the tree and the date slider */
+  .tree { position: relative; margin: .5rem auto 0; max-width: 24rem; }
+  .tree svg { width: 100%; height: auto; display: block; }
+  .tree .led { transition: opacity .6s ease; }
+  .tree .led.off { opacity: .08; }
+  .tree .led.new { animation: twinkle 1.6s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: .55; } 40% { opacity: 1; } 55% { opacity: .7; } }
+  .slider { display: flex; align-items: center; gap: .8rem; margin: .8rem 0 0; }
+  .slider input { flex: 1; accent-color: var(--warm); }
+  .slider output { font-family: "Caveat", cursive; font-size: 1.7rem; min-width: 7.5rem; text-align: right; }
+
+  .clock { display: flex; gap: .6rem; flex-wrap: wrap; margin: .5rem 0; }
+  .clock span {
+    font-family: "Caveat", cursive; font-size: 1.6rem; padding: .1rem .8rem;
+    border: 2px solid var(--warm); color: var(--glow);
+    border-radius: 18px 6px 16px 8px / 8px 16px 6px 18px;
+  }
+  kbd {
+    font: inherit; font-family: "Caveat", cursive; font-size: 1.25em; color: var(--warm);
+  }
+  footer { text-align: center; margin-top: 2.5rem; }
+  footer p { font-family: "Caveat", cursive; font-size: 1.8rem; }
+  @media (prefers-reduced-motion: reduce) { .tree .led.new { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="teikning" src="img/teikning.svg" alt="Teikning av Peter og Amanda">
+    <h1>God jul!</h1>
+    <p>frå Amanda og Peter</p>
+  </header>
+
+  <section>
+    <h2>Slik verkar treet</h2>
+    <p>Treet er ein <b>adventskalender</b>. Kvart lys har eit tal ved sida av seg. Den 1. desember
+      lyser lys nummer 1, den 8. lyser lys 1 til 8, og <b>det nyaste lyset glitrar</b>.
+      Frå julaftan lyser alle 24.</p>
+    <div class="tree" id="tree" aria-live="polite"></div>
+    <div class="slider">
+      <input id="day" type="range" min="1" max="25" value="24" aria-label="Vel dato i desember">
+      <output id="dayout" for="day" class="hand">24. desember</output>
+    </div>
+    <p class="muted">Dra for å sjå kva treet viser kvar dag.</p>
+  </section>
+
+  <section>
+    <h2>Når det lyser</h2>
+    <p>Treet tenner og sløkkjer seg sjølv kvar dag:</p>
+    <div class="clock"><span>06–10</span><span>15–23</span></div>
+    <p>Resten av døgnet søv det og brukar nesten ikkje straum.</p>
+  </section>
+
+  <section>
+    <h2>Knappen</h2>
+    <p>Knappen sit på stammen, på framsida.</p>
+    <ul class="plain">
+      <li><b>Eitt kort trykk:</b> lysa av eller på, fram til neste gong treet skal skru seg av eller på av seg sjølv.</li>
+      <li><b>Hald inne i 2 sekund:</b> still dato og klokkeslett.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Still dato og klokkeslett</h2>
+    <p>Dette gjer du etter at batteriet er sett i, eller når du held inne knappen i 2 sekund.</p>
+    <ol class="steps">
+      <li><b>Datoen:</b> lysa viser datoen i desember. Etter nytt batteri står han på 24.
+        Trykk til like mange lys lyser som datoen i dag. Etter 24 byrjar det på 1 igjen.
+        Vent så <b>5 sekund</b>.</li>
+      <li><b>Klokkeslettet:</b> no blinkar lysa. Trykk til like mange lys blinkar som det er timar:
+        kl. 17 er 17 lys, midnatt er 24. Vent <b>5 sekund</b>.</li>
+      <li>Alle lysa glitrar ei lita stund. <b>Ferdig!</b></li>
+    </ol>
+    <p class="muted">Klokka startar på heil time, så gjer det helst like etter at klokka har slått.</p>
+  </section>
+
+  <section>
+    <h2>Batteriet</h2>
+    <ul class="plain">
+      <li>Treet brukar eitt vanleg <b>CR2032</b>-batteri, i holdaren bak på stammen.</li>
+      <li>Skyv batteriet inn med <b>+ opp</b>. Treet byrjar då med å spørje om dato og klokkeslett.</li>
+      <li>Eitt batteri varer om lag <b>tre veker</b> når alle lysa er i bruk, og lenger tidleg i advent.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Lyser det ikkje?</h2>
+    <ul class="plain">
+      <li>Er det utanfor 06–10 og 15–23? Trykk éin gong, så tennest det.</li>
+      <li>Går klokka feil? Hald inne knappen i 2 sekund og still på nytt.</li>
+      <li>Er batteriet tomt? Byt det, og still dato og klokkeslett.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>God jul!</p>
+  </footer>
+</main>
+
+<script>
+  // Load the tree picture inline so its lights can be switched by the slider.
+  const tree = document.getElementById("tree");
+  const day = document.getElementById("day");
+  const out = document.getElementById("dayout");
+  function show(d) {
+    const lit = Math.min(d, 24);
+    tree.querySelectorAll(".led").forEach(c => {
+      const n = +c.dataset.day;
+      c.classList.toggle("off", n > lit);
+      c.classList.toggle("new", d <= 24 ? n === lit : true);
+    });
+    out.textContent = d <= 24 ? d + ". desember" : "etter jul";
+  }
+  fetch("img/tre.svg").then(r => r.text()).then(t => {
+    tree.innerHTML = t;
+    tree.querySelectorAll(".led").forEach((c, i) => c.style.animationDelay = (i * 0.37 % 1.6) + "s");
+    show(+day.value);
+  });
+  day.addEventListener("input", () => show(+day.value));
+</script>
+</body>
+</html>

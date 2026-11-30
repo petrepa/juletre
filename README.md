@@ -29,7 +29,7 @@ PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md 
 | Clock | 32.768 kHz crystal, Epson FC-135 7 pF (C48615) on TOSC1/TOSC2, the RTC's periodic interrupt once a second |
 | Button | TS-1187A (C318884): set date and hour, lights on/off |
 | Hanging | 3.2 mm hole in a tab at the top |
-| QR code | back, beside the holder: `https://petrepa.com/jul`, version 2-M, 0.42 mm modules, 12.2 mm with quiet zone. Silk is the light part (modules cut out), so it reads dark-on-light; no vias under it. Decoded with zbarimg from the 3D render, not yet from a printed board |
+| QR code | back, beside the holder: `https://petrepa.com/juletre`, version 2-L (L: version 3-M would not fit beside the drawing), 0.42 mm modules, 12.2 mm with quiet zone. Silk is the light part (modules cut out), so it reads dark-on-light; no vias under it. Decoded with zbarimg from the 3D render, not yet from a printed board |
 | Programming | three pads in the trunk: VDD, UPDI, GND at 2.54 mm |
 
 The six LED lines run up the tree as a bus of six parallel tracks: the garland. Each
@@ -83,11 +83,16 @@ on-times to keep the light level (capped at 3x).
 
 ## How it behaves
 
-Instructions for the recipient, in Norwegian: https://petrepa.com/jul (source in the
-`petrepa.github.io` repo, `public/jul/index.html`), reached by the QR code on the back.
+Instructions for the recipient, in Norwegian: `site/` (`index.html`, pictures made from
+the board by `tools/site_assets.py`). Not published yet. It is meant to go live with
+this repo's own GitHub Pages at https://petrepa.com/juletre, the URL in the QR code on
+the back, when the repo is made public. Until then a private preview runs behind the
+login at https://juletre.apps.petrepa.com.
 A printable copy: [docs/bruksrettleiing.md](docs/bruksrettleiing.md).
 
-Each LED has its day number in silk beside it. The numbers follow the garland: 1-10
+The front silk follows the hand-drawn style of the drawing: a sketched line inside the
+outline, a sketched star under the hole and a few baubles, all kept off pads, LEDs and
+the garland. Each LED has its day number in silk beside it. The numbers follow the garland: 1-10
 along the bottom row left to right, 11-17 back right to left, 18-22, then 23 and 24
 at the top under the star.
 
