@@ -7,8 +7,8 @@
  * Lit 06:00-10:00 and 15:00-23:00, dark otherwise.
  *
  * Setting (battery in, or the button held for 2 s):
- *   1. Date: the lit LEDs count the day of December. Press to add one (24 wraps
- *      to 1). Leave it for 5 s.
+ *   1. Date: the lit LEDs count the day of December, starting at 24 after a new
+ *      battery. Press to add one (24 wraps to 1). Leave it for 5 s.
  *   2. Hour: the lit LEDs blink and count the hour. Press to add one (24 = midnight).
  *      Leave it for 5 s: the clock starts at that hour, 00 minutes.
  * A short press otherwise turns the lights on or off until the next scheduled
@@ -348,7 +348,8 @@ static void set_clock(void)
 {
     update_comp();
     display_start();
-    uint8_t d = ask_count(day >= 1 && day <= N_LEDS ? day : 1, 0);
+    /* First time (battery in): start at 24, the day the tree is given. */
+    uint8_t d = ask_count(day >= 1 && day <= N_LEDS ? day : N_LEDS, 0);
     uint8_t h0 = day ? (uint8_t)(sod / 3600UL) : 12;   /* first time: start at 12 */
     uint8_t h = ask_count(h0 ? h0 : 24, 1);
     cli();

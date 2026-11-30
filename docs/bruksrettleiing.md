@@ -1,24 +1,24 @@
-# Juletreet: slik stiller du det
+# Juletreet
 
-Treet er ein adventskalender. 1. desember lyser éitt lys, 8. desember lyser åtte, og
-det nyaste glitrar. Frå 25. desember lyser alle 24. Treet tenner seg sjølv kl. 06-10
-og 15-23.
+Treet tenner seg sjølv kl. 06-10 og 15-23. Det er òg ein adventskalender: neste år
+lyser éitt lys 1. desember, åtte lys den 8., og det nyaste glitrar. Frå julaftan
+lyser alle 24.
 
-**Første gong (eller etter batteribyte)**
-
-1. Set i batteriet bak, med + opp. Nokre lys tennest.
-2. **Dato:** trykk på knappen til like mange lys lyser som datoen i desember i dag.
-   Etter 24 byrjar det på 1 igjen. Vent 5 sekund.
-3. **Klokkeslett:** no blinkar lysa. Trykk til like mange lys blinkar som det er timar
-   (kl. 17 = 17 lys, midnatt = 24). Vent 5 sekund.
-4. Alle lysa glitrar kort. Ferdig! Klokka går frå heil time, så gjer det helst like
-   etter at klokka har slått.
-
-**Til vanleg**
+**Knappen**
 
 - Eitt kort trykk: lysa av eller på fram til neste gong treet skal skru seg av eller på
   av seg sjølv.
-- Hald inne knappen i 2 sekund: still dato og klokkeslett på nytt.
-- Batteriet er eit vanleg CR2032 og varer til om lag nyttår.
+- Hald inne i 2 sekund: still dato og klokkeslett (sjå under).
+
+**Still dato og klokkeslett** (etter batteribyte, eller ved å halde inne knappen)
+
+1. **Dato:** lysa viser datoen i desember (etter nytt batteri: 24). Trykk til like
+   mange lys lyser som datoen. Etter 24 byrjar det på 1 igjen. Vent 5 sekund.
+2. **Klokkeslett:** no blinkar lysa. Trykk til like mange lys blinkar som det er timar
+   (kl. 17 = 17 lys, midnatt = 24). Vent 5 sekund.
+3. Alle lysa glitrar kort. Ferdig! Klokka går frå heil time, så gjer det helst like
+   etter at klokka har slått.
+
+Batteriet er eit vanleg CR2032, + opp. Eitt batteri varer om lag tre veker.
 
 God jul frå Amanda og Peter

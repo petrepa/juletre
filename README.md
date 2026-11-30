@@ -47,6 +47,11 @@ board.
 
 ## Knowing the date
 
+The trees are given on Christmas Eve, so this year the advent counting shows nothing
+(all 24 are lit from the 24th); it is for the Decembers after. The crystal is needed
+anyway for the daily lit hours.
+
+
 The ATtiny has no calendar, only a counter. The recipient tells it the day and the
 hour once with the button, and a 32.768 kHz crystal keeps time from there: ±20 ppm
 plus about 100 ppm from running without load capacitors (inferred), so a few minutes
@@ -65,12 +70,9 @@ part fee.
 | Dark | about 0.7 uA: power-down, RTC on the crystal (table 34-5), waking once a second |
 | CR2032 | about 220 mAh nominal; count 180 at this load |
 
-Lit 12 hours a day (06-10, 15-23):
-
-- **set up around 12 December: lasts to about 5 January**
-- set up on 1 December: to about New Year
-- after the 24th, with all 24 lit: about 7.8 mAh a day, so a fresh cell gives about
-  3 weeks
+Lit 12 hours a day (06-10, 15-23). The trees are given on 24 December, when all 24
+LEDs are lit: about 7.8 mAh a day, so **about three weeks per cell, to mid-January**.
+In a later advent fewer LEDs are lit early in December and a cell lasts longer.
 
 Brightness and battery trade one for one: `BASE` in `firmware/main.c`. A good part of
 the current is the ATtiny's own oscillator while lit, so dimming gains less than it
@@ -83,8 +85,8 @@ on-times to keep the light level (capped at 3x).
 Instructions for the recipient, in Norwegian: [docs/bruksrettleiing.md](docs/bruksrettleiing.md).
 
 - Battery in: setting starts at once.
-  1. Date: LEDs 1..n glow, n = day of December. Each press adds one (24 wraps to 1).
-     Leave it 5 s.
+  1. Date: LEDs 1..n glow, n = day of December, starting at 24 (the trees are given
+     on Christmas Eve). Each press adds one (24 wraps to 1). Leave it 5 s.
   2. Hour: the LEDs blink and count the hour (24 = midnight). Leave it 5 s. The clock
      starts at that hour, 00 minutes. All LEDs twinkle for 2 s: done.
 - Then: lit 06-10 and 15-23, dark otherwise.
