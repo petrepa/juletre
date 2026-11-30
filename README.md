@@ -13,7 +13,7 @@ and a greeting from Amanda and Peter drawn on the back. Ten to be made at JLCPCB
 The lit picture is painted over the render to show the idea. Real brightness is set
 in firmware and has not been seen yet.
 
-**Status:** design v1.0.0 drafted, not ordered, not built. Model A: `tools/build.py`
+**Status:** v1.0.0 released 2026-11-30 (order files on the GitHub release), not ordered, not built. Model A: `tools/build.py`
 is the source of the board. GUI edits are lost on the next run.
 
 PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md first).
@@ -151,6 +151,10 @@ quote, not a quote for this board): parts about 1.50 USD per board, Economic set
 About 40 to 50 USD before shipping and VAT for ten.
 
 ## Flashing
+
+Full guide in Norwegian, with a picture of the pads: [docs/programmering.md](docs/programmering.md).
+Order options and checklist: [docs/bestilling.md](docs/bestilling.md).
+
 
 A USB-serial adapter as serialUPDI: adapter TX through a 4.7 kohm resistor to UPDI,
 adapter RX straight to UPDI, GND to GND. Battery in (or 3.3 V on VDD, not both).

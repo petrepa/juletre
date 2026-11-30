@@ -841,7 +841,7 @@ def main():
     b.Add(t)
     # revision, front, in the trunk
     t = pcbnew.PCB_TEXT(b)
-    t.SetText("${REV_ETCH}")
+    t.SetText("REV ${REV_ETCH}")
     t.SetLayer(pcbnew.F_SilkS)
     t.SetTextSize(pcbnew.VECTOR2I(MM(0.8), MM(0.8)))
     t.SetTextThickness(MM(0.15))
