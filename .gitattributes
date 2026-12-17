@@ -1,0 +1,2 @@
+# Keep the hex byte for byte on every checkout: flash.sh/flash.ps1 check its sha256.
+flash/juletre.hex -text

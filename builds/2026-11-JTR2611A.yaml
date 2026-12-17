@@ -1,31 +1,17 @@
-# Build record. Draft written before ordering; fill in the blanks the day of the order.
+# Build record
 board: juletre
 tag: v1.1.0
-lot: JTR2611A          # no per-board serial (no room for the fab's code square)
-fab: JLCPCB
-quantity: 15
-assembly: Economic, top side, all parts except BT1
-order_number: W2026120105055271   # PCB + assembly SMT026113066288
+lot: JTR2611A
+fab: JLCPCB, Economic assembly, top side, all parts except BT1
 ordered: 2026-11-30
-price_usd: 141.33       # total paid incl. shipping, PayPal 81781872NN595724F (NOK 1446.85)
-shipping:              # method and price
-vat_and_fees_nok:      # on arrival
-files:                 # names of the uploaded files, from the v1.1.0 release
-  gerbers:
-  bom:
-  cpl:
-options: see docs/bestilling.md; note anything chosen differently here
-placement_preview:     # LED cathode left? U1 pin 1 top left? anything rotated?
+price_usd: 141.33
 deviations:
-  - BT1 is Lian Xin CR2032-BS-6 (C22363833), not the designed Q&J CR2032-BS-6-1 (C70377):
-    C70377 is not sold by LCSC. Checked 2026-11-30 against the Lian Xin drawing: tabs
-    3.5 mm wide reaching +-15.95 mm, inside our 4.2 x 3.0 mm pads at +-14.5 mm; height
-    5.5 mm as before. Polarity not marked on its drawing: measure before soldering.
-hand_assembly:
-  BT1: C22363833 Lian Xin CR2032-BS-6 (LCSC), back, + tab on the pad marked + in the back silk
-programmed_with:       # programmer, firmware file name and commit
-received:              # date
+  - >-
+    BT1 is Lian Xin CR2032-BS-6 (C22363833), not the designed Q&J CR2032-BS-6-1 (C70377),
+    which LCSC does not sell. Soldered by hand on the back, + tab on the pad marked +.
+programmed_with: >-
+  2026-12-17, NodeMCU-32S (CH340) as serialUPDI with the ESP32 held in reset,
+  avrdude 8.3 at 115200 baud, flash/juletre.hex (v1.1.0, e7a9154). All boards flashed
+  and verified.
 notes:
-  - The human 3D review before release was waived by Peter on 2026-11-30.
-  - Not proven on hardware at release: crystal start-up without load capacitors,
-    LED brightness, battery life, firmware.
+  - The first board lights fine with a fresh cell, faint with a 2.4 V one.
