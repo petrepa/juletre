@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" style="color:#13201a" viewBox="0 0 1000 690" role="img" aria-label="NodeMCU-32S: 3V3 til VDD-pad, TX direkte til UPDI-pad, RX gjennom 4,7 kilo-ohm til UPDI-pad, GND til GND-pad, og EN kopla til GND."><style>
+text{font-family:'Instrument Sans','Segoe UI',Arial,sans-serif}
+.w{fill:none;stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.vdd{stroke:#c8102e}.gnd{stroke:#13201a}.tx{stroke:#e8a400}.rx{stroke:#2f7fe0}.en{stroke:#8c8c8c}
+.lbl{font-size:13px;font-weight:600;fill:#13201a}.red{fill:#c8102e}
+.pn{font-size:11px;fill:#fff;opacity:.55}.pn.on{font-weight:700;opacity:1}
+</style><rect width="1000" height="690" fill="#fff"/>
+  <rect x="100" y="60" width="260" height="550" rx="10" fill="#1d2329" stroke="#5a636c" stroke-width="2"/>
+  <rect x="170" y="60" width="120" height="50" fill="#0f3d2a"/>
+  <path d="M182 100 v-28 h12 v20 h12 v-20 h12 v20 h12 v-20 h12 v20 h12 v-20 h12 v28" fill="none" stroke="#e0b030" stroke-width="3"/>
+  <rect x="170" y="110" width="120" height="160" rx="3" fill="#c9cdd2" stroke="#8e959c"/>
+  <text x="230" y="185" text-anchor="middle" style="font:700 15px 'Instrument Sans','Segoe UI',Arial,sans-serif;fill:#3a4148">ESP32</text>
+  <text x="230" y="205" text-anchor="middle" style="font:11px 'Instrument Sans','Segoe UI',Arial,sans-serif;fill:#3a4148">i reset</text>
+  <rect x="207" y="495" width="46" height="40" rx="3" fill="#0b0d0f" stroke="#5a636c"/>
+  <text x="230" y="519" text-anchor="middle" style="font:700 11px 'Instrument Sans','Segoe UI',Arial,sans-serif;fill:#fff">CH340</text>
+  <rect x="200" y="610" width="60" height="30" rx="4" fill="#b8bec5" stroke="#7d848b"/>
+  <text x="230" y="300" text-anchor="middle" style="font:700 13px 'Instrument Sans','Segoe UI',Arial,sans-serif;fill:#fff">NodeMCU-32S</text>
+  <g id="pins"><circle cx="118" cy="110" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="114" text-anchor="start" class="pn on">3V3</text><circle cx="118" cy="135" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="139" text-anchor="start" class="pn on">EN</text><circle cx="118" cy="160" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="164" text-anchor="start" class="pn">SVP</text><circle cx="118" cy="185" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="189" text-anchor="start" class="pn">SVN</text><circle cx="118" cy="210" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="214" text-anchor="start" class="pn">34</text><circle cx="118" cy="235" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="239" text-anchor="start" class="pn">35</text><circle cx="118" cy="260" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="264" text-anchor="start" class="pn">32</text><circle cx="118" cy="285" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="289" text-anchor="start" class="pn">33</text><circle cx="118" cy="310" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="314" text-anchor="start" class="pn">25</text><circle cx="118" cy="335" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="339" text-anchor="start" class="pn">26</text><circle cx="118" cy="360" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="364" text-anchor="start" class="pn">27</text><circle cx="118" cy="385" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="389" text-anchor="start" class="pn">14</text><circle cx="118" cy="410" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="414" text-anchor="start" class="pn">12</text><circle cx="118" cy="435" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="439" text-anchor="start" class="pn on">GND</text><circle cx="118" cy="460" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="464" text-anchor="start" class="pn">13</text><circle cx="118" cy="485" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="489" text-anchor="start" class="pn">SD2</text><circle cx="118" cy="510" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="514" text-anchor="start" class="pn">SD3</text><circle cx="118" cy="535" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="539" text-anchor="start" class="pn">CMD</text><circle cx="118" cy="560" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="132" y="564" text-anchor="start" class="pn on">5V</text><circle cx="342" cy="110" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="114" text-anchor="end" class="pn on">GND</text><circle cx="342" cy="135" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="139" text-anchor="end" class="pn">23</text><circle cx="342" cy="160" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="164" text-anchor="end" class="pn">22</text><circle cx="342" cy="185" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="189" text-anchor="end" class="pn on">TX</text><circle cx="342" cy="210" r="7" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="214" text-anchor="end" class="pn on">RX</text><circle cx="342" cy="235" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="239" text-anchor="end" class="pn">21</text><circle cx="342" cy="260" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="264" text-anchor="end" class="pn">GND</text><circle cx="342" cy="285" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="289" text-anchor="end" class="pn">19</text><circle cx="342" cy="310" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="314" text-anchor="end" class="pn">18</text><circle cx="342" cy="335" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="339" text-anchor="end" class="pn">5</text><circle cx="342" cy="360" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="364" text-anchor="end" class="pn">17</text><circle cx="342" cy="385" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="389" text-anchor="end" class="pn">16</text><circle cx="342" cy="410" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="414" text-anchor="end" class="pn">4</text><circle cx="342" cy="435" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="439" text-anchor="end" class="pn">0</text><circle cx="342" cy="460" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="464" text-anchor="end" class="pn">2</text><circle cx="342" cy="485" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="489" text-anchor="end" class="pn">15</text><circle cx="342" cy="510" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="514" text-anchor="end" class="pn">SD1</text><circle cx="342" cy="535" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="539" text-anchor="end" class="pn">SD0</text><circle cx="342" cy="560" r="5" fill="#e0b030" stroke="#7a5d10"/><text x="328" y="564" text-anchor="end" class="pn">CLK</text></g>
+  <circle cx="118" cy="560" r="11" fill="none" stroke="#c8102e" stroke-width="3"/>
+  <text x="152" y="564" class="lbl red">aldri</text>
+  <path d="M730 55 L835 210 L795 210 L905 380 L800 380 L800 560 L660 560 L660 380 L555 380 L665 210 L625 210 Z" fill="#1e6a3c" stroke="#134a29" stroke-width="2"/>
+  <g fill="#ffe9a3">
+    <circle cx="730" cy="110" r="5"/><circle cx="705" cy="160" r="5"/><circle cx="755" cy="160" r="5"/>
+    <circle cx="680" cy="195" r="5"/><circle cx="780" cy="195" r="5"/><circle cx="730" cy="235" r="5"/>
+    <circle cx="660" cy="290" r="5"/><circle cx="700" cy="275" r="5"/><circle cx="760" cy="275" r="5"/>
+    <circle cx="800" cy="290" r="5"/><circle cx="620" cy="350" r="5"/><circle cx="690" cy="335" r="5"/>
+    <circle cx="770" cy="335" r="5"/><circle cx="840" cy="350" r="5"/>
+  </g>
+  <rect x="690" y="392" width="80" height="44" rx="3" fill="#111"/>
+  <text x="730" y="418" text-anchor="middle" style="font:700 11px 'Instrument Sans','Segoe UI',Arial,sans-serif;fill:#fff">ATtiny414</text>
+  <text x="730" y="610" text-anchor="middle" class="lbl">framside, padane nedst på stammen</text>
+  <path class="w gnd" d="M342 110 H390 V30 H950 V520 H783"/>
+  <path class="w vdd" d="M118 110 H55 V665 H600 V520 H677"/>
+  <path class="w tx" d="M342 185 H470 V470 H730 V507"/>
+  <path class="w rx" d="M342 210 H372 M438 210 H470"/>
+  <path class="w en" d="M118 135 H92 V435 H118" style="stroke-dasharray:none"/>
+  <rect x="372" y="201" width="66" height="18" rx="7" fill="#d8c19a" stroke="#8a7550"/>
+  <g stroke-width="5"><line x1="388" y1="201" x2="388" y2="219" stroke="#ffd400"/><line x1="400" y1="201" x2="400" y2="219" stroke="#8a2be2"/><line x1="412" y1="201" x2="412" y2="219" stroke="#e00000"/><line x1="426" y1="201" x2="426" y2="219" stroke="#c49a2c"/></g>
+  <circle cx="470" cy="210" r="6" fill="currentColor"/>
+  <g fill="#e0b030" stroke="#8a6a10" stroke-width="2">
+    <circle cx="690" cy="520" r="13"/><circle cx="730" cy="520" r="13"/><circle cx="770" cy="520" r="13"/>
+  </g>
+  <text x="690" y="585" text-anchor="middle" class="lbl">VDD</text>
+  <text x="730" y="585" text-anchor="middle" class="lbl">UPDI</text>
+  <text x="770" y="585" text-anchor="middle" class="lbl">GND</text>
+  <text x="670" y="22" text-anchor="middle" class="lbl">GND (øvst til høgre) → GND-pad</text>
+  <text x="330" y="655" text-anchor="middle" class="lbl red">3V3 (øvst til venstre) → VDD-pad</text>
+  <text x="406" y="178" text-anchor="middle" class="lbl">TX, direkte</text>
+  <text x="405" y="240" text-anchor="middle" class="lbl">RX → 4,7 kΩ</text>
+  <text x="480" y="340" class="lbl">UPDI</text>
+  <text x="76" y="285" text-anchor="middle" class="lbl" transform="rotate(-90 76 285)">EN til GND (reset)</text>
+  <text x="890" y="665" text-anchor="middle" class="lbl red">Batteriet ut når 3V3 er kopla</text>
+</svg>

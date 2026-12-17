@@ -17,15 +17,30 @@ files:                 # names of the uploaded files, from the v1.1.0 release
 options: see docs/bestilling.md; note anything chosen differently here
 placement_preview:     # LED cathode left? U1 pin 1 top left? anything rotated?
 deviations:
-  - BT1 is Lian Xin CR2032-BS-6 (C22363833), not the designed Q&J CR2032-BS-6-1 (C70377):
+  - >-
+    BT1 is Lian Xin CR2032-BS-6 (C22363833), not the designed Q&J CR2032-BS-6-1 (C70377):
     C70377 is not sold by LCSC. Checked 2026-11-30 against the Lian Xin drawing: tabs
     3.5 mm wide reaching +-15.95 mm, inside our 4.2 x 3.0 mm pads at +-14.5 mm; height
     5.5 mm as before. Polarity not marked on its drawing: measure before soldering.
 hand_assembly:
   BT1: C22363833 Lian Xin CR2032-BS-6 (LCSC), back, + tab on the pad marked + in the back silk
 programmed_with:       # programmer, firmware file name and commit
+  date: 2026-12-17
+  programmer: NodeMCU-32S (ESP32 devkit, CH340) as serialUPDI, ESP32 held in reset (EN to GND);
+    TX straight to UPDI, RX through 5.1 kohm, 3V3 to VDD with the cell out. See flash/README.md
+  tool: avrdude 8.3 (Windows x64), -c serialupdi -p t414 -b 115200
+  firmware: juletre-v1.1.0-20261130-e7a9154-firmware.hex (sha256 97829fb7...90628526), fuses untouched
+  boards: 20 flashed and verified, 0 failed (board 2 needed a second try, poor header contact)
+  log: builds/2026-11-JTR2611A-flashing.md
 received:              # date
 notes:
   - The human 3D review before release was waived by Peter on 2026-11-30.
-  - Not proven on hardware at release: crystal start-up without load capacitors,
+  - >-
+    Not proven on hardware at release: crystal start-up without load capacitors,
     LED brightness, battery life, firmware.
+  - 2026-12-17, 20 boards on hand and flashed (quantity above says 15).
+  - >-
+    2026-12-17, board 1 with a cell: firmware runs, LEDs light, the button works. Faint
+    with a 2.4 V cell, fine with a fresh one. The newest LED's twinkle (full brightness
+    about twice a second) reads as harsh blinking; unchanged in v1.1.0. Clock drift not
+    measured yet.

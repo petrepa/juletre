@@ -17,3 +17,10 @@ out/
 firmware/*.elf
 firmware/*.hex
 __pycache__/
+
+# flash/: local avrdude and the status page's state
+flash/avrdude*
+flash/status/status.json
+flash/status/status.tmp
+flash/status/log.txt
+flash/status/last.log

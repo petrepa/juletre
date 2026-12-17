@@ -11,9 +11,11 @@ and a greeting from Amanda and Peter drawn on the back. Ten to be made at JLCPCB
 | ![front](docs/render/front.png) | ![back](docs/render/back.png) | ![lit](docs/render/lit.png) |
 
 The lit picture is painted over the render to show the idea. Real brightness is set
-in firmware and has not been seen yet.
+in firmware: on the first board it is fine with a fresh cell and faint with a 2.4 V one.
 
-**Status:** v1.1.0 released 2026-11-30 (order files on the GitHub release), not ordered, not built. Model A: `tools/build.py`
+**Status:** v1.1.0 released 2026-11-30 (order files on the GitHub release), ordered from JLC
+the same day ([build record](builds/2026-11-JTR2611A.yaml)). 20 boards flashed 2026-12-17
+([log](builds/2026-11-JTR2611A-flashing.md)); the first one lights and answers the button. Model A: `tools/build.py`
 is the source of the board. GUI edits are lost on the next run.
 
 PCB method, KiCad traps and JLCPCB ordering: `pcb-playbook` (read its AGENTS.md first).
@@ -164,6 +166,11 @@ Hold a 3-pin header against the pads and run:
 make -C firmware flash PORT=/dev/ttyUSB0
 ```
 
+No programmer or adapter? A NodeMCU or other ESP32/ESP8266 devkit with a CH340 or CP2102
+works as one, with the ESP held in reset: [flash/](flash/README.md) has the wiring, the
+release hex with its checksum, and `autoflash.sh`, which flashes a batch while you swap
+boards (about 12 s a board, with a status page and sounds in the browser).
+
 ## Not done yet
 
 - No KiCad schematic. The netlist lives in `tools/build.py` and is checked by
@@ -175,6 +182,6 @@ make -C firmware flash PORT=/dev/ttyUSB0
 - LED current, brightness and battery life are estimates. Measure at bring-up and set
   `BASE`, `VF_CV`.
 - JLC rotations not seen in their preview yet.
-- Firmware compiles; it has not run on hardware. Check at bring-up that the crystal
-  starts (the clock stands still if not), and measure its drift over a few days to
-  set `XTAL_PPM`.
+- Firmware runs on the first board (LEDs, button). Check that the crystal keeps time
+  (the clock stands still if it does not start), and measure its drift over a few days
+  to set `XTAL_PPM`.

@@ -13,7 +13,9 @@ mellom dei. Det er med vilje ikkje skrive noko ved dei på kortet.
 - Ein UPDI-programmerar. Anten:
   - ein ferdig **UPDI Friend** (Adafruit 5879, om lag 100 kr): USB inn, UPDI/GND/VDD ut, eller
   - ein vanleg **USB-serieadapter på 3,3 V** (CH340, CP2102, FTDI) og ein **4,7 kΩ** motstand
-    (serialUPDI, sjå koplinga under).
+    (serialUPDI, sjå koplinga under), eller
+  - ein **NodeMCU / ESP32-devkit** med ESP-en halden i reset: sjå [flash/](../flash/README.md),
+    som òg har eit skript som flashar mange kort på rad.
 - Ei **3-pinners stiftlist** med 2,54 mm deling. Hald henne mot padane med fingeren mens
   du programmerer, eller lodd henne fast mellombels. Ein klype med fjørpinnar gjer det
   raskare for ti kort.
@@ -73,5 +75,6 @@ WSL ser ikkje USB-einingar utan `usbipd`. Køyr heller avrdude rett i Windows.
 |---|---|
 | `UPDI initialisation failed` | GND kopla? Straum på kortet (batteri eller 3V3)? TX-motstanden på plass? Stiftlista heilt inntil padane? |
 | Programmert, men ingen lys | Batteriet rett veg? Mål 2,8 til 3,2 V mellom VDD- og GND-padane |
+| Svakt lys | Mål batteriet: ved 2,4 V lyste kortet svakt, med nytt batteri fint |
 | Lysa kjem, men klokka står | Krystallen startar ikkje: sjekk lodding på Y1, C2 og C3 |
 | Lyset er for sterkt eller svakt | `BASE` i `firmware/main.c`, programmer på nytt |

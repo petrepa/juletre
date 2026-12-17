@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- `flash/`: flashing with a NodeMCU/ESP32 devkit as serialUPDI (ESP held in reset),
+  `flash.sh`/`flash.ps1` for one board, `autoflash.sh` with a browser status page for a
+  batch, and the v1.1.0 hex with its sha256. Wiring diagram `docs/img/kopling-nodemcu.svg`.
+- Build record JTR2611A: programmed_with filled in, flashing log for the 20 boards.
+
 ## [1.1.0] - 2026-11-30
 
 v1.0.0 was never manufactured.

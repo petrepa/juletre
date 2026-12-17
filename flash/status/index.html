@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juletre-flashing</title>
+<style>
+body{margin:0;font:18px/1.4 system-ui,sans-serif;background:#333;color:#fff;transition:background .2s}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#state{font-size:clamp(40px,9vw,110px);font-weight:800;line-height:1.05}
+#msg{font-size:clamp(20px,3vw,32px)}
+#count{font-size:clamp(28px,5vw,56px);font-weight:700}
+#log{font:14px/1.5 ui-monospace,monospace;opacity:.85;white-space:pre;text-align:left;max-width:100%;overflow-x:auto}
+button{font:inherit;font-size:20px;padding:12px 24px;border-radius:10px;border:0;cursor:pointer}
+.wait{background:#2b3a55}.busy{background:#b7791f}.ok{background:#1f7a3a}.old{background:#2f6fb0}.fail{background:#b3261e}.end{background:#444}
+</style>
+</head>
+<body>
+<main>
+  <button id="snd">Slå på lyd</button>
+  <div id="state">Koplar til …</div>
+  <div id="msg"></div>
+  <div id="count"></div>
+  <div id="log"></div>
+</main>
+<script>
+{
+  const T={wait:'Legg på neste kort',busy:'Flashar … hald i ro',ok:'Ferdig! Ta av kortet',old:'Allereie flasha',fail:'Feil: lyft og set på att',end:'Stoppa'};
+  let ac=null,last='';
+  const tone=(f,ms,at=0)=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+ms/1000);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000)};
+  const SND={ok:()=>{tone(1320,150);tone(1760,250,.17)},old:()=>tone(1000,200),fail:()=>tone(300,900)};
+  document.getElementById('snd').onclick=e=>{ac=new AudioContext();SND.ok();e.target.textContent='Lyd er på'};
+  const $=id=>document.getElementById(id);
+  async function poll(){
+    try{
+      const s=await (await fetch('status.json',{cache:'no-store'})).json();
+      document.body.className=s.state;
+      $('state').textContent=T[s.state]||s.state;
+      $('msg').textContent=s.msg;
+      $('count').textContent=`${s.done} av ${s.total} kort`;
+      const key=s.state+s.t;
+      if(key!==last&&last&&SND[s.state])SND[s.state]();
+      last=key;
+      $('log').textContent=await (await fetch('log.txt',{cache:'no-store'})).text();
+    }catch(e){$('state').textContent='Ingen kontakt med flashskriptet'}
+    setTimeout(poll,500);
+  }
+  poll();
+}
+</script>
+</body>
+</html>
