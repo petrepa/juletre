@@ -1,0 +1,21 @@
+# Publish site/ to GitHub Pages: petrepa.com/juletre, where the QR code on the back points.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: [site/**]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
