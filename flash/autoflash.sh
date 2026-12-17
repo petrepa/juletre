@@ -1,18 +1,8 @@
 #!/usr/bin/env bash
-# Flash a batch of boards without touching the keyboard: put a board on the pads,
-# wait for the beep, take it off, put on the next.
-#
+# Flash boards one after another: put a board on the pads, wait for green, swap.
 #   ./autoflash.sh COM7 0 20      # port, boards already done, boards in total
-#
-# For each board: wait until an ATtiny414 answers on the pads, skip it if it already
-# holds juletre.hex, otherwise write and verify, then wait until it is taken off.
-# Stops after the last board, or after 30 minutes without one.
-#
-# State goes to status/ for the browser page (colours and sounds):
-#   python3 -m http.server 8765 --bind 127.0.0.1 -d status
-#
-# Uses ./avrdude.exe beside this script if it is there (WSL: Windows sees the USB
-# port, WSL does not), else avrdude from PATH. Needs GNU timeout (coreutils).
+# Skips boards that already have juletre.hex. State for the page in status/.
+# Uses ./avrdude.exe if it is here (WSL), else avrdude from PATH.
 set -u
 cd "$(dirname "$0")"
 PORT=${1:?Bruk: ./autoflash.sh <port> [ferdige] [totalt]}
